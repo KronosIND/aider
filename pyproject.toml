@@ -18,6 +18,10 @@ classifiers = [
     "Topic :: Software Development",
 ]
 requires-python = ">=3.10,<3.15"
+# Repair: declare dependencies dynamic so setuptools honors the
+# [tool.setuptools.dynamic] table; without this the wheel ships with zero
+# runtime deps and pytest collection fails on 42 import errors.
+dynamic = ["dependencies"]
 version = "2.2.0"
 
 [project.urls]
