@@ -31,7 +31,7 @@ concurrency:
 jobs:
   # Build job
   build:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, killers-pc, Linux, X64]
     defaults:
       run:
         working-directory: aider/website
@@ -61,6 +61,9 @@ jobs:
           path: "aider/website/_site"
 
   # Deployment job
+  # Kept on GitHub-hosted: deploy-pages publishes via OIDC (id-token) and the
+  # Pages publishing path is unverified on self-hosted runners. Flagged for
+  # follow-up rather than pinned blind.
   deploy:
     environment:
       name: github-pages

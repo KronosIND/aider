@@ -1,6 +1,7 @@
 name: Windows Python Tests
 
 on:
+  workflow_dispatch:
   push:
     paths-ignore:
       - 'aider/website/**'
@@ -22,7 +23,7 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: [self-hosted, killers-pc, Windows, X64]
     strategy:
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
