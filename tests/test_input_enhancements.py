@@ -2,8 +2,6 @@
 Tests for input enhancements.
 """
 import pytest
-from unittest.mock import Mock, MagicMock
-from pathlib import Path
 
 
 class TestInputHighlighter:

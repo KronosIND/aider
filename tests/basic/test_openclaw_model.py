@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from types import SimpleNamespace
 from aider.openclaw_model import OpenClawModel, OpenClawConfig
 

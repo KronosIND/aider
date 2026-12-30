@@ -29,7 +29,6 @@ async def async_main(
     with persistent prompt (Option B).
     """
     from aider import urls, utils
-    from aider.bootstrap import launch as launch_bootstrap
     from aider.bootstrap.git_handler import handle_git_root_recursion
     from aider.bootstrap.gui import launch_gui
     from aider.bootstrap.io_setup import (
@@ -47,7 +46,6 @@ async def async_main(
         make_new_repo,
         prepare_main_model,
         prepare_repo_and_runtime,
-        should_background_semantic_index,
         should_preload_imports,
         parse_args,
     )

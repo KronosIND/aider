@@ -4,10 +4,7 @@ Integration tests for docked prompt UI.
 Tests the complete execution path from main() through to docked prompt.
 """
 import os
-import sys
-import asyncio
 import pytest
-from unittest.mock import Mock, patch, AsyncMock
 
 
 class TestMainExecutionPath:
@@ -30,7 +27,7 @@ class TestMainExecutionPath:
     def test_async_main_imports(self):
         """Verify all imports in async_main are available."""
         # These are all the imports from async_main
-        from aider.bootstrap.launch import (
+        from aider.bootstrap.launch import (  # noqa: F401
             apply_env_and_deprecated_args,
             check_and_load_imports,
             get_git_root,
@@ -41,19 +38,19 @@ class TestMainExecutionPath:
             should_preload_imports,
             parse_args,
         )
-        from aider.bootstrap.runtime import (
+        from aider.bootstrap.runtime import (  # noqa: F401
             attach_runtime_services,
             dispatch_session_mode,
             handle_pre_run_actions,
             run_interactive_session_async,
         )
-        from aider.bootstrap.session import (
+        from aider.bootstrap.session import (  # noqa: F401
             create_coder,
             create_commands,
             create_summarizer,
             finalize_streaming_settings,
         )
-        from aider.bootstrap.update_flows import (
+        from aider.bootstrap.update_flows import (  # noqa: F401
             handle_analytics_setup,
             handle_gui_flow,
             handle_hooks_setup,
@@ -64,9 +61,9 @@ class TestMainExecutionPath:
             handle_update_flows,
             setup_git,
         )
-        from aider.bootstrap.git_handler import handle_git_root_recursion
-        from aider.bootstrap.gui import launch_gui
-        from aider.bootstrap.io_setup import (
+        from aider.bootstrap.git_handler import handle_git_root_recursion  # noqa: F401
+        from aider.bootstrap.gui import launch_gui  # noqa: F401
+        from aider.bootstrap.io_setup import (  # noqa: F401
             format_and_log_settings,
             resolve_file_arguments,
             setup_io_with_error_handling,
@@ -242,25 +239,25 @@ class TestEndToEndImports:
     def test_full_import_chain(self):
         """Verify all imports from entry point to docked prompt."""
         # Entry point
-        from aider.main import main
+        from aider.main import main  # noqa: F401
         
         # Async path
-        from aider.main_async import run_async_main, async_main
+        from aider.main_async import run_async_main, async_main  # noqa: F401
         
         # Bootstrap
-        from aider.bootstrap.runtime import run_interactive_session_async
-        from aider.bootstrap.session import create_coder
+        from aider.bootstrap.runtime import run_interactive_session_async  # noqa: F401
+        from aider.bootstrap.session import create_coder  # noqa: F401
         
         # IO
-        from aider.io import InputOutput
+        from aider.io import InputOutput  # noqa: F401
         
         # UI
-        from aider.ui import DockedPromptSession, PromptMode
-        from aider.ui.status_bar import StatusBarRenderer
+        from aider.ui import DockedPromptSession, PromptMode  # noqa: F401
+        from aider.ui.status_bar import StatusBarRenderer  # noqa: F401
         
         # Coders
-        from aider.coders import Coder
-        from aider.coders.base_coder_control import BaseCoderControlMixin
+        from aider.coders import Coder  # noqa: F401
+        from aider.coders.base_coder_control import BaseCoderControlMixin  # noqa: F401
         
         # If we get here, all imports succeeded
         assert True

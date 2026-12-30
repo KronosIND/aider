@@ -8,7 +8,6 @@ from ..audit.manager import AuditManager
 from ..memory.vector_store import ProjectMemory
 from ..security.policy import PolicyEngine
 from .architect_prompts import ArchitectPrompts
-from .base_coder import Coder
 from .coder_factory import create_coder
 from .librarian_prompts import LibrarianPrompts
 from .reviewer_prompts import ReviewerPrompts

@@ -338,19 +338,6 @@ Tools execute automatically when safe. Destructive operations require confirmati
         if getattr(self.main_model, "_use_openclaw_model", lambda: False)():
             # OpenClaw models need special handling - use parent's send_completion
             # which properly routes through OpenClawModel
-            import hashlib
-
-            key = json.dumps(
-                {
-                    "model": self.main_model.name,
-                    "messages": messages,
-                    "tools": True,
-                    "temperature": self.temperature,
-                },
-                sort_keys=True,
-            ).encode()
-            hash_object = hashlib.sha1(key)
-
             # Build functions dict from tools for send_completion compatibility
             tools = ToolSchemaGenerator.generate_all(self)
             if tools:

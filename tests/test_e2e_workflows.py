@@ -11,7 +11,7 @@ Tests real-world workflows:
 
 import asyncio
 import pytest
-from unittest.mock import Mock, patch, AsyncMock
+from unittest.mock import Mock, AsyncMock
 
 
 class TestCodeReviewWorkflow:
@@ -24,7 +24,7 @@ class TestCodeReviewWorkflow:
         from aider.agents.registry import AgentRegistry
         
         registry = AgentRegistry()
-        executor = AgentExecutor(registry=registry)
+        AgentExecutor(registry=registry)
         
         # Create 4 mock agents for different review aspects
         agents = []
@@ -146,7 +146,7 @@ class TestPreCommitValidationWorkflow:
         
     def test_pre_commit_failure_blocks(self):
         """Test that hook failure can block commit"""
-        from aider.hooks_manager import HooksManager, HookPoint, HookConfig
+        from aider.hooks_manager import HooksManager, HookPoint
         
         manager = HooksManager()
         
@@ -161,7 +161,7 @@ class TestPreCommitValidationWorkflow:
         
         # Execute and verify it returns False
         result = hooks[0].callback()
-        assert result == False
+        assert result is False
 
 
 class TestSafeExecutionWorkflow:
@@ -258,7 +258,7 @@ class TestACPIntegration:
         
         # Parse with --acp flag
         args = parser.parse_args(["--acp"])
-        assert args.acp == True
+        assert args.acp is True
 
 
 class TestEndToEndFeatureDevelopment:
@@ -316,7 +316,6 @@ class TestEndToEndFeatureDevelopment:
 
 def run_all_tests():
     """Run all e2e tests and report results"""
-    import sys
     
     # Run pytest programmatically
     exit_code = pytest.main([

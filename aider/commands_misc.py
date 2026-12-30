@@ -364,7 +364,6 @@ class MiscCommandsMixin:
 
     def cmd_stats(self, args):
         "Show session statistics and usage summary"
-        from datetime import datetime
         
         self.io.tool_output("Session Statistics")
         self.io.tool_output("=" * 40)
@@ -374,7 +373,7 @@ class MiscCommandsMixin:
         received = getattr(self.coder, 'total_tokens_received', 0)
         total = sent + received
         
-        self.io.tool_output(f"Tokens:")
+        self.io.tool_output("Tokens:")
         self.io.tool_output(f"  Sent:     {sent:,}")
         self.io.tool_output(f"  Received: {received:,}")
         self.io.tool_output(f"  Total:    {total:,}")
@@ -387,7 +386,7 @@ class MiscCommandsMixin:
         cache_hits = getattr(self.coder, 'total_cache_hit_tokens', 0)
         cache_writes = getattr(self.coder, 'total_cache_write_tokens', 0)
         if cache_hits or cache_writes:
-            self.io.tool_output(f"\nCache:")
+            self.io.tool_output("\nCache:")
             self.io.tool_output(f"  Hits:  {cache_hits:,}")
             self.io.tool_output(f"  Writes: {cache_writes:,}")
             if cache_hits + cache_writes > 0:
@@ -398,7 +397,7 @@ class MiscCommandsMixin:
         messages = self.coder.done_messages + self.coder.cur_messages
         user_msgs = sum(1 for m in messages if m.get("role") == "user")
         assistant_msgs = sum(1 for m in messages if m.get("role") == "assistant")
-        self.io.tool_output(f"\nMessages:")
+        self.io.tool_output("\nMessages:")
         self.io.tool_output(f"  User:      {user_msgs}")
         self.io.tool_output(f"  Assistant: {assistant_msgs}")
         self.io.tool_output(f"  Total:     {len(messages)}")
@@ -406,7 +405,7 @@ class MiscCommandsMixin:
         # Files
         files = len(self.coder.get_inchat_relative_files())
         ro_files = len(self.coder.abs_read_only_fnames)
-        self.io.tool_output(f"\nFiles in chat:")
+        self.io.tool_output("\nFiles in chat:")
         self.io.tool_output(f"  Editable:   {files}")
         self.io.tool_output(f"  Read-only:  {ro_files}")
         self.io.tool_output(f"  Total:      {files + ro_files}")
@@ -578,7 +577,6 @@ except Exception as e:
             self.io.tool_output(f"\nFiles tracked: {len(files)}")
             # Estimate context window usage
             try:
-                from aider.utils import token_count_for_text
                 total_file_tokens = 0
                 for fname in files:
                     content = self.io.read_text(self.coder.abs_root_path(fname))
@@ -652,7 +650,7 @@ except Exception as e:
             try:
                 bm_idx = int(args[7:].strip()) - 1
                 if 0 <= bm_idx < len(self.coder._bookmarks):
-                    removed = self.coder._bookmarks.pop(bm_idx)
+                    self.coder._bookmarks.pop(bm_idx)
                     self.io.tool_output(f"Removed bookmark {bm_idx + 1}")
                 else:
                     self.io.tool_error("Invalid bookmark number")
@@ -801,48 +799,46 @@ except Exception as e:
 
     def cmd_pr(self, args):
         "Create a pull request template with current context"
-        from datetime import datetime
         
         title = args.strip() or "PR: (describe changes)"
         
         lines = [f"# {title}\n"]
-        lines.append(f"\n## Summary\n")
-        lines.append(f"(brief description of changes)\n")
+        lines.append("\n## Summary\n")
+        lines.append("(brief description of changes)\n")
         
-        lines.append(f"\n## Changes Made\n")
+        lines.append("\n## Changes Made\n")
         for fname in sorted(self.coder.get_inchat_relative_files()):
             lines.append(f"- Modified `{fname}`\n")
         
-        lines.append(f"\n## Testing\n")
-        lines.append(f"- [ ] Unit tests pass\n")
-        lines.append(f"- [ ] Manual testing completed\n")
-        lines.append(f"- [ ] No regressions introduced\n")
+        lines.append("\n## Testing\n")
+        lines.append("- [ ] Unit tests pass\n")
+        lines.append("- [ ] Manual testing completed\n")
+        lines.append("- [ ] No regressions introduced\n")
         
-        lines.append(f"\n## Checklist\n")
-        lines.append(f"- [ ] Code follows project style\n")
-        lines.append(f"- [ ] Documentation updated (if needed)\n")
-        lines.append(f"- [ ] Self-review completed\n")
+        lines.append("\n## Checklist\n")
+        lines.append("- [ ] Code follows project style\n")
+        lines.append("- [ ] Documentation updated (if needed)\n")
+        lines.append("- [ ] Self-review completed\n")
         
-        lines.append(f"\n## Related Issues\n")
-        lines.append(f"Closes #(issue number)\n")
+        lines.append("\n## Related Issues\n")
+        lines.append("Closes #(issue number)\n")
         
         report = "".join(lines)
         
         try:
             pyperclip.copy(report)
             self.io.tool_output("PR template copied to clipboard!")
-        except Exception as e:
+        except Exception:
             self.io.tool_output("PR template:\n" + "-" * 40)
             self.io.tool_output(report)
 
     def cmd_issue(self, args):
         "Create a GitHub issue template with current context"
-        from datetime import datetime
         
         title = args.strip() or "Issue: (describe the problem)"
         
         lines = [f"# {title}\n"]
-        lines.append(f"\n## Environment\n")
+        lines.append("\n## Environment\n")
         lines.append(f"- Model: {self.coder.main_model.name}\n")
         lines.append(f"- Edit format: {self.coder.edit_format}\n")
         
@@ -868,21 +864,21 @@ except Exception as e:
             except Exception:
                 pass
         
-        lines.append(f"\n## Files in Chat\n")
+        lines.append("\n## Files in Chat\n")
         for fname in sorted(self.coder.get_inchat_relative_files()):
             lines.append(f"- {fname}\n")
         
-        lines.append(f"\n## Description\n")
-        lines.append(f"(describe your issue here)\n")
+        lines.append("\n## Description\n")
+        lines.append("(describe your issue here)\n")
         
-        lines.append(f"\n## Steps to Reproduce\n")
-        lines.append(f"1. \n2. \n3. \n")
+        lines.append("\n## Steps to Reproduce\n")
+        lines.append("1. \n2. \n3. \n")
         
-        lines.append(f"\n## Expected Behavior\n")
-        lines.append(f"(what did you expect?)\n")
+        lines.append("\n## Expected Behavior\n")
+        lines.append("(what did you expect?)\n")
         
-        lines.append(f"\n## Actual Behavior\n")
-        lines.append(f"(what happened instead?)\n")
+        lines.append("\n## Actual Behavior\n")
+        lines.append("(what happened instead?)\n")
         
         report = "".join(lines)
         
@@ -901,7 +897,7 @@ except Exception as e:
                 except Exception:
                     pass
             self.io.tool_output("Paste into your repository's issue tracker")
-        except Exception as e:
+        except Exception:
             self.io.tool_output("Issue template:\n" + "-" * 40)
             self.io.tool_output(report)
 
@@ -913,13 +909,13 @@ except Exception as e:
         lines.append(f"Date: {datetime.now().isoformat()}\n")
         lines.append(f"Aider Version: {self.coder.__version__ if hasattr(self.coder, '__version__') else 'unknown'}\n")
         lines.append(f"Model: {self.coder.main_model.name}\n")
-        lines.append(f"\n## Description\n")
+        lines.append("\n## Description\n")
         lines.append(f"{args or 'Describe the issue here...'}\n")
-        lines.append(f"\n## Files in Chat\n")
+        lines.append("\n## Files in Chat\n")
         for fname in sorted(self.coder.get_inchat_relative_files()):
             lines.append(f"- {fname}\n")
         
-        lines.append(f"\n## Recent Chat History\n")
+        lines.append("\n## Recent Chat History\n")
         lines.append("```\n")
         messages = self.coder.done_messages + self.coder.cur_messages
         for msg in messages[-6:]:  # Last 6 messages

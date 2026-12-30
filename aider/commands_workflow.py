@@ -1,7 +1,7 @@
 import os
-import shlex
 import subprocess
 from datetime import datetime
+from pathlib import Path
 
 
 class WorkflowCommandsMixin:
@@ -70,7 +70,7 @@ class WorkflowCommandsMixin:
             self.io.tool_output(errors)
             
             # Estimate error count (rough heuristic)
-            error_lines = [l for l in errors.split('\n') if l.strip() and not l.startswith(' ')]
+            error_lines = [ln for ln in errors.split('\n') if ln.strip() and not ln.startswith(' ')]
             self.io.tool_output(f"\nFound {len(error_lines)} issue(s)")
             
             if not self.io.confirm_ask(f"Fix lint errors in {rel_fname}?", default="y"):
@@ -480,7 +480,7 @@ class WorkflowCommandsMixin:
         try:
             # Check for merge markers
             import subprocess
-            result = subprocess.run(
+            subprocess.run(
                 ["git", "-C", self.coder.root, "diff", "--check"],
                 capture_output=True,
                 text=True

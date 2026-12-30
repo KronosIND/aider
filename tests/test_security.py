@@ -289,8 +289,6 @@ def test_hooks_condition_disallows_calls_and_attributes():
 
 
 if __name__ == "__main__":
-    import time
-
     asyncio.run(test_path_traversal_prevention())
     asyncio.run(test_absolute_path_prevention())
     asyncio.run(test_command_injection_semicolon())

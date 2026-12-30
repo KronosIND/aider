@@ -232,16 +232,15 @@ class ACPDelegationSkill(Skill, AgentSkillMixin):
         timeout: float,
     ) -> SkillResult:
         """Execute a session-based (multi-turn) task with an ACP agent."""
-        start_time = time.time()
         
         if context.io:
             context.io.tool_output(f"🔄 Starting ACP session with {agent_config.name}...")
-            context.io.tool_output(f"   Note: Session mode requires ACP runtime support")
+            context.io.tool_output("   Note: Session mode requires ACP runtime support")
         
         # For now, session mode falls back to oneshot
         # Full session support would require ACP protocol implementation
         if context.io:
-            context.io.tool_output(f"   (Falling back to oneshot mode)")
+            context.io.tool_output("   (Falling back to oneshot mode)")
         
         return self._execute_oneshot(context, agent_config, task, files, timeout)
     

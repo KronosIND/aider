@@ -3,7 +3,6 @@ import re
 import sys
 import threading
 import time
-from typing import List, Optional
 
 from rich.console import Console
 

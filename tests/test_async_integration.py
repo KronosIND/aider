@@ -9,9 +9,9 @@ These tests verify the persistent prompt behavior where:
 
 import asyncio
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
-from aider.async_compat import GenerationState, QueuedMessage, SteerMessage
+from aider.async_compat import GenerationState
 from aider.async_running_prompt import (
     AsyncPromptDelegate,
     AsyncRunningPromptManager,
@@ -41,7 +41,7 @@ class TestAsyncRunningPromptManager:
             await asyncio.sleep(0.001)
             return "result"
         
-        task = await manager.start_generation(dummy_task)
+        await manager.start_generation(dummy_task)
         
         # State should be GENERATING
         assert manager.state == GenerationState.GENERATING

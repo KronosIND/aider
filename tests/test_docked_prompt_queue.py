@@ -5,7 +5,6 @@ These tests verify the queue_input, get_queued_input, and has_queued_input
 methods work correctly on DockedPromptSession and InputOutput.
 """
 
-import pytest
 
 
 class TestDockedPromptSessionQueue:

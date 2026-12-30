@@ -1510,7 +1510,7 @@ class TestMain(TestCase):
                 # Check that both models appear in the output
                 self.assertIn("test-provider/metadata-only-model", output)
 
-    def test_check_model_accepts_settings_flag(self):
+    def test_check_model_accepts_settings_flag_thinking_tokens(self):
         # Test that --check-model-accepts-settings affects whether settings are applied
         with GitTemporaryDirectory():
             # When flag is on, setting shouldn't be applied to non-supporting model

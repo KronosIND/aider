@@ -59,7 +59,8 @@ class LSPClient:
         while self.process and not self.process.stdout.at_eof():
             try:
                 line = await self.process.stdout.readline()
-                if not line: break
+                if not line:
+                    break
                 
                 if line.startswith(b"Content-Length:"):
                     length = int(line.split(b":")[1].strip())
@@ -144,6 +145,6 @@ class PythonLSPClient(LSPClient):
             try:
                 subprocess.run(["which", cmd[0]], capture_output=True, check=True)
                 return cmd
-            except:
+            except Exception:
                 continue
         return None

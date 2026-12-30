@@ -1,7 +1,5 @@
 import unittest
-import asyncio
-from unittest.mock import MagicMock, patch
-from pathlib import Path
+from unittest.mock import MagicMock
 from aider.skills.openclaw_adapter import create_openclaw_skill_class
 from aider.openclaw_bridge import SkillMetadata, SkillExecutionResult
 

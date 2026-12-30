@@ -10,7 +10,7 @@ and analytics concerns. Broader startup orchestration belongs in
 import os
 import sys
 
-from aider.bootstrap.launch import (
+from aider.bootstrap.launch import (  # noqa: F401  (setup_git/check_gitignore are re-exported)
     check_gitignore,
     check_streamlit_install,
     setup_git,

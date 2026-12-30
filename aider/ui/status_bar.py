@@ -19,7 +19,6 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from prompt_toolkit.application.current import get_app_or_none
 from prompt_toolkit.formatted_text import AnyFormattedText, FormattedText
 
 from .terminal_utils import terminal_width

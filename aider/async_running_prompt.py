@@ -10,7 +10,6 @@ This module provides true async background generation, allowing users to:
 
 import asyncio
 import logging
-import time
 from typing import Any, Callable, Optional
 
 from rich.markup import escape
@@ -232,7 +231,6 @@ class AsyncRunningPromptManager:
         kwargs: dict
     ):
         """Worker that runs the generation function."""
-        start_time = time.time()
         accumulated = ""
         
         try:

@@ -2,7 +2,6 @@ import time
 import signal
 import shutil
 import threading
-from typing import Optional
 from prompt_toolkit.application.current import get_app_or_none
 
 class TerminalWidthCache:

@@ -8,6 +8,8 @@ code changes before they are applied to the filesystem.
 import difflib
 from rich.console import Console
 from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
 
 class InteractiveDiffViewer:
     """
@@ -64,10 +66,14 @@ class InteractiveDiffViewer:
         
         while True:
             choice = input("Choice [a/r/e/q]: ").lower().strip()
-            if choice in ('a', 'accept'): return "accept"
-            if choice in ('r', 'reject'): return "reject"
-            if choice in ('e', 'edit'): return "edit"
-            if choice in ('q', 'quit'): return "quit"
+            if choice in ('a', 'accept'):
+                return "accept"
+            if choice in ('r', 'reject'):
+                return "reject"
+            if choice in ('e', 'edit'):
+                return "edit"
+            if choice in ('q', 'quit'):
+                return "quit"
             self.console.print("Invalid choice. Please select [a/r/e/q].")
 
     def review_file(self, filename: str, old_content: str, new_content: str) -> str:

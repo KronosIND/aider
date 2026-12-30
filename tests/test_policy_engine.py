@@ -3,7 +3,7 @@ Tests for the Security Policy Engine.
 """
 
 import pytest
-from aider.security.policy import PolicyEngine, SecurityViolation
+from aider.security.policy import PolicyEngine
 
 def test_secret_scanner():
     engine = PolicyEngine()

@@ -109,7 +109,6 @@ class FileCommandsMixin:
 
     def cmd_rename(self, args):
         "Rename a file in the chat (also renames on disk) using git mv"
-        import os
         import subprocess
         from pathlib import Path
         
@@ -836,47 +835,6 @@ class FileCommandsMixin:
         except Exception as e:
             self.io.tool_error(f"Error: {e}")
 
-    def cmd_map(self, args):
-        "Show repository map status and statistics"
-        if not self.coder.repo_map:
-            self.io.tool_output("Repository map is disabled.")
-            self.io.tool_output("Enable with --map-tokens or check your config.")
-            return
-        
-        self.io.tool_output("Repository Map Status:")
-        self.io.tool_output("-" * 40)
-        
-        # Basic settings
-        max_tokens = self.coder.repo_map.max_map_tokens
-        refresh = self.coder.repo_map.refresh
-        self.io.tool_output(f"Max tokens: {max_tokens}")
-        self.io.tool_output(f"Refresh mode: {refresh}")
-        
-        # File counts
-        if self.coder.repo:
-            all_files = len(self.coder.repo.get_tracked_files())
-            self.io.tool_output(f"\nTotal tracked files: {all_files}")
-        
-        # Files in chat
-        chat_files = len(self.coder.get_inchat_relative_files())
-        self.io.tool_output(f"Files in chat: {chat_files}")
-        
-        # Show sample of repo map if available
-        other_files = set(self.coder.get_all_abs_files()) - self.coder.abs_fnames
-        if self.coder.repo_map and chat_files > 0:
-            repo_content = self.coder.repo_map.get_repo_map(self.coder.abs_fnames, other_files)
-            if repo_content:
-                tokens = self.coder.main_model.token_count(repo_content)
-                self.io.tool_output(f"\nCurrent map size: ~{tokens} tokens")
-                
-                # Show first few lines
-                lines = repo_content.split('\n')[:10]
-                self.io.tool_output("\nMap preview (first 10 lines):")
-                for line in lines:
-                    self.io.tool_output(f"  {line[:60]}")
-                if len(repo_content.split('\n')) > 10:
-                    self.io.tool_output("  ...")
-
     def cmd_size(self, args):
         "Show sizes of files in chat"
         from pathlib import Path
@@ -1105,7 +1063,7 @@ class FileCommandsMixin:
         
         # Show pinned indicator
         if pinned:
-            self.io.tool_output(f"\n(📌 = pinned file, kept at top of context)")
+            self.io.tool_output("\n(📌 = pinned file, kept at top of context)")
         
         # Read-only files
         ro_files = sorted(self.coder.abs_read_only_fnames)
@@ -1124,7 +1082,6 @@ class FileCommandsMixin:
     def cmd_export(self, args):
         "Export the conversation to a markdown file"
         from datetime import datetime
-        from pathlib import Path
         
         filename = args.strip()
         if not filename:
@@ -1142,7 +1099,7 @@ class FileCommandsMixin:
             return
         
         try:
-            lines = [f"# Aider Conversation Export\n"]
+            lines = ["# Aider Conversation Export\n"]
             lines.append(f"Date: {datetime.now().isoformat()}\n")
             lines.append(f"Model: {self.coder.main_model.name}\n")
             lines.append(f"Files: {', '.join(self.coder.get_inchat_relative_files()) or 'None'}\n")
@@ -1160,7 +1117,7 @@ class FileCommandsMixin:
                 if role == "user":
                     lines.append(f"## User\n\n{content}\n\n")
                 elif role == "assistant":
-                    lines.append(f"## Assistant\n\n")
+                    lines.append("## Assistant\n\n")
                     if content:
                         lines.append(f"{content}\n\n")
                     if tool_calls:
@@ -1221,119 +1178,6 @@ class FileCommandsMixin:
             return None
         
         return filepath
-
-    def cmd_save(self, args):
-        "Save the current conversation to a file for later restoration"
-        import json
-        from datetime import datetime
-        from pathlib import Path
-        
-        # Default filename or use provided
-        filename = args.strip()
-        if not filename:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = f".aider.session.{timestamp}.json"
-        
-        # Security: Validate path
-        filepath = self._resolve_session_path(filename)
-        if filepath is None:
-            return
-        
-        # Prepare session data with ISO timestamp
-        session_data = {
-            "version": 1,
-            "model": self.coder.main_model.name,
-            "files": list(self.coder.abs_fnames),
-            "read_only_files": list(self.coder.abs_read_only_fnames),
-            "messages": self.coder.done_messages + self.coder.cur_messages,
-            "timestamp": datetime.now().isoformat(),
-        }
-        
-        try:
-            filepath.parent.mkdir(parents=True, exist_ok=True)
-            with open(filepath, 'w', encoding='utf-8') as f:
-                json.dump(session_data, f, indent=2, default=str)
-            self.io.tool_output(f"Session saved to: {filepath}")
-            self.io.tool_output(f"  Files: {len(session_data['files'])}")
-            self.io.tool_output(f"  Messages: {len(session_data['messages'])}")
-        except Exception as e:
-            self.io.tool_error(f"Failed to save session: {e}")
-
-    def cmd_load(self, args):
-        "Load a previously saved conversation"
-        import json
-        from pathlib import Path
-        
-        filename = args.strip()
-        if not filename:
-            self.show_command_usage("/load", error="Please provide a session file to load.")
-            return
-        
-        # Security: Validate path
-        filepath = self._resolve_session_path(filename)
-        if filepath is None:
-            return
-        
-        if not filepath.exists():
-            self.io.tool_error(f"Session file not found: {filepath}")
-            return
-        
-        # Security: Check file size (prevent loading huge files)
-        max_size = 50 * 1024 * 1024  # 50MB limit
-        if filepath.stat().st_size > max_size:
-            self.io.tool_error(f"Session file too large (>50MB): {filepath}")
-            return
-        
-        try:
-            with open(filepath, 'r', encoding='utf-8') as f:
-                session_data = json.load(f)
-            
-            # Validate required fields
-            if not isinstance(session_data, dict):
-                raise ValueError("Invalid session format: expected object")
-            if session_data.get("version") != 1:
-                version = session_data.get("version", "unknown")
-                self.io.tool_warning(f"Session version {version} may not be fully compatible")
-            if "messages" not in session_data:
-                raise ValueError("Invalid session: missing 'messages' field")
-            
-            # Confirm before overwriting current session
-            if self.coder.done_messages or self.coder.cur_messages:
-                if not self.io.confirm_ask(
-                    f"Load session from {filepath.name}? This will replace current conversation.",
-                    default="n",
-                ):
-                    self.io.tool_output("Load cancelled.")
-                    return
-            
-            # Restore files (only if they still exist)
-            restored_files = 0
-            for fname in session_data.get("files", []):
-                if Path(fname).exists():
-                    self.coder.abs_fnames.add(fname)
-                    restored_files += 1
-            
-            restored_readonly = 0
-            for fname in session_data.get("read_only_files", []):
-                if Path(fname).exists():
-                    self.coder.abs_read_only_fnames.add(fname)
-                    restored_readonly += 1
-            
-            # Restore messages (deep copy to avoid reference issues)
-            import copy
-            self.coder.done_messages = copy.deepcopy(session_data.get("messages", []))
-            self.coder.cur_messages = []
-            
-            self.io.tool_output(f"Session loaded from: {filepath}")
-            self.io.tool_output(f"  Files restored: {restored_files} (of {len(session_data.get('files', []))})")
-            self.io.tool_output(f"  Messages: {len(self.coder.done_messages)}")
-            
-        except json.JSONDecodeError as e:
-            self.io.tool_error(f"Invalid session file format: {e}")
-        except ValueError as e:
-            self.io.tool_error(str(e))
-        except Exception as e:
-            self.io.tool_error(f"Failed to load session: {e}")
 
     def cmd_add(self, args):
         "Add files to the chat so aider can edit them or review them in detail"

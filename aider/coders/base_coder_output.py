@@ -50,7 +50,6 @@ class BaseCoderOutputMixin:
         # Get pricing info
         input_cost_per_token = self.main_model.info.get("input_cost_per_token") or 0
         cache_hit_cost_per_token = self.main_model.info.get("input_cost_per_token_cache_hit") or 0
-        output_cost_per_token = self.main_model.info.get("output_cost_per_token") or 0
         
         # Calculate costs
         uncached_cost = self.total_uncached_input_tokens * input_cost_per_token

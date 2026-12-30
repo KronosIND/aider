@@ -4,8 +4,6 @@ Smoke tests for main entry point methods.
 Verifies all method calls in main.py and main_async.py exist on IO.
 """
 
-import pytest
-from unittest.mock import MagicMock, patch
 
 
 class TestIOSmokeTests:
@@ -94,7 +92,7 @@ class TestMainEntryPoint:
         """Verify all version strings match."""
         from aider import __version__
         from aider._version import __version__ as _version
-        from aider.main_async import run_async_main
+        from aider.main_async import run_async_main  # noqa: F401
         
         # These should all be the same
         assert __version__ == _version

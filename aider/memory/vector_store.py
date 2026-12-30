@@ -132,7 +132,8 @@ class ProjectMemory:
 
         output = "\n### Relevant Past Decisions & Patterns:\n"
         for meta, score in results:
-            if score < 0.7: continue # Threshold for relevance
+            if score < 0.7:  # Threshold for relevance
+                continue
             output += f"- [Relevance: {score:.2f}] Task: {meta['task']}\n"
             output += f"  Pattern: {meta['plan'][:200]}...\n"
             

@@ -12,9 +12,8 @@ Covers:
 
 import time
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
-from prompt_toolkit.formatted_text import FormattedText
 
 from aider.io import (
     AiderPromptSession,
@@ -258,6 +257,7 @@ class TestLiveView(unittest.TestCase):
         block.append("Reasoning...")
         
         renderable = block.compose()
+        self.assertIsNotNone(renderable)
         # Thinking blocks should be styled as dim/italic
         self.assertTrue(block.is_thinking)
     

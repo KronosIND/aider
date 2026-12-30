@@ -389,7 +389,6 @@ class HooksManager:
         Args:
             observer: Object implementing TerminalUIObserver interface.
         """
-        from .hooks_manager import HookConfig
 
         # 1. Phase Updates
         if hasattr(observer, "on_phase_change"):

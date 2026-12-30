@@ -68,7 +68,7 @@ class LiveDashboard(TerminalUIObserver):
         self.layout["header"].update(
             Panel(
                 Columns([
-                    Text(f"Mode: AUTO", style="bold green"),
+                    Text("Mode: AUTO", style="bold green"),
                     Text(f"Phase: {self.current_phase}", style="bold yellow"),
                     Text(f"Security: {self.security_status}", style=f"bold {self.security_color}"),
                     Text(f"Budget: ${self.total_cost:.3f} ({self.budget_percentage:.1f}%)", style="bold magenta"),

@@ -6,7 +6,7 @@ Tests exception handling, cleanup, and edge cases in run_async().
 
 import asyncio
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from aider.async_compat import GenerationState
 from aider.async_running_prompt import AsyncRunningPromptManager
@@ -361,7 +361,6 @@ class TestProductionEdgeCases:
     @pytest.mark.asyncio
     async def test_thread_safe_queue_message(self):
         """Test thread safety of queue_message."""
-        import threading
         
         manager = AsyncRunningPromptManager()
         

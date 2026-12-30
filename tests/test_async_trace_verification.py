@@ -5,7 +5,6 @@ These tests verify that all methods and imports required by the async
 integration are properly defined and accessible.
 """
 
-import asyncio
 import inspect
 import pytest
 
@@ -208,9 +207,9 @@ class TestImportChain:
     
     def test_full_async_chain(self):
         """Full async chain must be importable."""
-        from aider.main import main
-        from aider.main_async import run_async_main, async_main
-        from aider.bootstrap.runtime import run_interactive_session_async
+        from aider.main import main  # noqa: F401
+        from aider.main_async import run_async_main, async_main  # noqa: F401
+        from aider.bootstrap.runtime import run_interactive_session_async  # noqa: F401
         from aider.coders.base_coder_control import BaseCoderControlMixin
         from aider.async_running_prompt import AsyncRunningPromptManager
         from aider.io import InputOutput

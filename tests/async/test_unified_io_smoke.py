@@ -1,9 +1,7 @@
-import asyncio
 import unittest
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from aider.io import InputOutput
-from aider.ui import PromptMode
 
 class TestUnifiedIOSmoke(IsolatedAsyncioTestCase):
     def test_init_sync(self):
@@ -63,7 +61,6 @@ class TestUnifiedIOSmoke(IsolatedAsyncioTestCase):
         from aider.ui.live_output import LiveOutputManager
         from rich.console import Console
         from unittest.mock import MagicMock
-        import time
         
         console = Console(force_terminal=True)
         manager = LiveOutputManager(console)

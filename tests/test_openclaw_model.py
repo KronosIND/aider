@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 # Ensure aider is importable
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from aider.openclaw_model import (
+from aider.openclaw_model import (  # noqa: E402  (needs the sys.path insert above)
     OpenClawConfig,
     OpenClawModel,
     create_model,

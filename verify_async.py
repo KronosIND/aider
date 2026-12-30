@@ -13,7 +13,7 @@ def test_imports():
     """Test that all async modules can be imported."""
     print("Testing imports...")
     
-    from aider.async_compat import (
+    from aider.async_compat import (  # noqa: F401
         AsyncCallable,
         AsyncEvent,
         GenerationResult,
@@ -22,14 +22,14 @@ def test_imports():
         TaskManager,
         run_in_thread,
     )
-    from aider.async_running_prompt import (
+    from aider.async_running_prompt import (  # noqa: F401
         AsyncPromptDelegate,
         AsyncRunningPromptManager,
     )
-    from aider.io import AsyncAiderPromptSession, InputOutput
-    from aider.coders.base_coder_control import BaseCoderControlMixin
-    from aider.bootstrap.runtime import run_interactive_session_async
-    from aider.main_async import async_main, run_async_main
+    from aider.io import AsyncAiderPromptSession, InputOutput  # noqa: F401
+    from aider.coders.base_coder_control import BaseCoderControlMixin  # noqa: F401
+    from aider.bootstrap.runtime import run_interactive_session_async  # noqa: F401
+    from aider.main_async import async_main, run_async_main  # noqa: F401
     
     print("  ✓ All async modules imported successfully")
 

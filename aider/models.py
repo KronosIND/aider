@@ -1273,7 +1273,7 @@ def _warn_if_expensive_model(io, model):
         io.tool_warning(f"⚠️  Expensive model selected: {model.name}")
         io.tool_warning(f"   Input:  ${input_cost_1k:.2f} per 1K tokens")
         io.tool_warning(f"   Output: ${output_cost_1k:.2f} per 1K tokens")
-        io.tool_output(f"   Use --budget to set a spending limit")
+        io.tool_output("   Use --budget to set a spending limit")
     elif input_cost_1k >= EXPENSIVE_INPUT or output_cost_1k >= EXPENSIVE_OUTPUT:
         io.tool_warning(f"💰 Note: {model.name} costs ${input_cost_1k:.2f}-${output_cost_1k:.2f} per 1K tokens")
 

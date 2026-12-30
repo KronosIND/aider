@@ -35,7 +35,6 @@ class ModeCommandsMixin:
             
             # Compare with current model
             old_input = self.coder.main_model.info.get("input_cost_per_token", 0) or 0
-            old_output = self.coder.main_model.info.get("output_cost_per_token", 0) or 0
             
             if old_input and input_cost > old_input * 2:
                 self.io.tool_warning(f"This model is {input_cost/old_input:.1f}x more expensive than {self.coder.main_model.name}")
@@ -161,8 +160,6 @@ class ModeCommandsMixin:
 
     def cmd_help(self, args):
         "Ask questions about aider or show help for a specific command"
-        from aider.commands import SwitchCoder
-        from aider.help import Help, install_help_extra
         
         args_clean = args.strip()
         if not args_clean:
@@ -202,6 +199,49 @@ class ModeCommandsMixin:
             return
 
         self.coder.event("interactive help")
+
+        from aider.commands import SwitchCoder
+        from aider.help import Help, install_help_extra
+
+        if not self.help:
+            res = install_help_extra(self.io)
+            if not res:
+                self.io.tool_error("Unable to initialize interactive help.")
+                return
+            self.help = Help()
+
+        coder = create_coder(
+            io=self.io,
+            from_coder=self.coder,
+            edit_format="help",
+            summarize_from_coder=False,
+            map_tokens=512,
+            map_mul_no_files=1,
+        )
+        user_msg = self.help.ask(args)
+        user_msg += """
+# Announcement lines from when this session of aider was launched:
+
+"""
+        user_msg += "\n".join(self.coder.get_announcements()) + "\n"
+
+        coder.run(user_msg, preproc=False)
+
+        if self.coder.repo_map:
+            map_tokens = self.coder.repo_map.max_map_tokens
+            map_mul_no_files = self.coder.repo_map.map_mul_no_files
+        else:
+            map_tokens = 0
+            map_mul_no_files = 1
+
+        raise SwitchCoder(
+            edit_format=self.coder.edit_format,
+            summarize_from_coder=False,
+            from_coder=coder,
+            map_tokens=map_tokens,
+            map_mul_no_files=map_mul_no_files,
+            show_announcements=False,
+        )
 
     def cmd_welcome(self, args):
         "Show the welcome message and quick start guide"
@@ -383,46 +423,6 @@ class ModeCommandsMixin:
         self.io.tool_output("-" * 40)
         self.io.tool_output("  /<command>           Run a slash command")
         self.io.tool_output("  !<shell command>     Execute shell command")
-
-        if not self.help:
-            res = install_help_extra(self.io)
-            if not res:
-                self.io.tool_error("Unable to initialize interactive help.")
-                return
-            self.help = Help()
-
-        coder = create_coder(
-            io=self.io,
-            from_coder=self.coder,
-            edit_format="help",
-            summarize_from_coder=False,
-            map_tokens=512,
-            map_mul_no_files=1,
-        )
-        user_msg = self.help.ask(args)
-        user_msg += """
-# Announcement lines from when this session of aider was launched:
-
-"""
-        user_msg += "\n".join(self.coder.get_announcements()) + "\n"
-
-        coder.run(user_msg, preproc=False)
-
-        if self.coder.repo_map:
-            map_tokens = self.coder.repo_map.max_map_tokens
-            map_mul_no_files = self.coder.repo_map.map_mul_no_files
-        else:
-            map_tokens = 0
-            map_mul_no_files = 1
-
-        raise SwitchCoder(
-            edit_format=self.coder.edit_format,
-            summarize_from_coder=False,
-            from_coder=coder,
-            map_tokens=map_tokens,
-            map_mul_no_files=map_mul_no_files,
-            show_announcements=False,
-        )
 
     def completions_ask(self):
         from aider.io import CommandCompletionException

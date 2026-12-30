@@ -2,7 +2,7 @@
 Tests for LiveOutputManager and LiveRichConsole.
 """
 import pytest
-from unittest.mock import Mock, MagicMock
+from unittest.mock import Mock
 
 
 class TestLiveOutputManager:

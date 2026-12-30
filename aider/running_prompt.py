@@ -9,7 +9,6 @@ The prompt stays active during LLM generation, enabling:
 """
 
 import threading
-import time
 from enum import Enum, auto
 from typing import Callable
 

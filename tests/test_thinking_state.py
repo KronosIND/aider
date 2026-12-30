@@ -2,8 +2,6 @@
 Tests for ThinkingStateManager and AsyncSendMessageAdapter.
 """
 import pytest
-import asyncio
-from unittest.mock import Mock, MagicMock
 
 
 class TestThinkingStateManager:

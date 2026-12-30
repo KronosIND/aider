@@ -58,10 +58,10 @@ class TestAsyncRunningPromptManagerEdgeCases:
             await asyncio.sleep(0.1)
             return "done"
         
-        task = await manager.start_generation(slow_task)
+        await manager.start_generation(slow_task)
         
         # First steer should work
-        result1 = await manager.steer("steer 1")
+        await manager.steer("steer 1")
         
         # Second steer after completion should return IDLE state
         result2 = await manager.steer("steer 2")
@@ -183,20 +183,20 @@ class TestAsyncImportChain:
     def test_import_chain_no_errors(self):
         """All async imports should work without errors."""
         # This test verifies the complete chain
-        from aider.main import main
-        from aider.main_async import run_async_main, async_main
-        from aider.bootstrap.runtime import run_interactive_session_async
-        from aider.bootstrap.launch import (
+        from aider.main import main  # noqa: F401
+        from aider.main_async import run_async_main, async_main  # noqa: F401
+        from aider.bootstrap.runtime import run_interactive_session_async  # noqa: F401
+        from aider.bootstrap.launch import (  # noqa: F401
             parse_args,
             prepare_main_model,
         )
-        from aider.bootstrap.io_setup import setup_io_with_error_handling
-        from aider.bootstrap.session import create_coder, create_commands
-        from aider.coders.base_coder_control import BaseCoderControlMixin
-        from aider.async_running_prompt import AsyncRunningPromptManager, AsyncPromptDelegate
-        from aider.hooks_manager import HooksManager
-        from aider.io import InputOutput
-        from aider.ui import (
+        from aider.bootstrap.io_setup import setup_io_with_error_handling  # noqa: F401
+        from aider.bootstrap.session import create_coder, create_commands  # noqa: F401
+        from aider.coders.base_coder_control import BaseCoderControlMixin  # noqa: F401
+        from aider.async_running_prompt import AsyncRunningPromptManager, AsyncPromptDelegate  # noqa: F401
+        from aider.hooks_manager import HooksManager  # noqa: F401
+        from aider.io import InputOutput  # noqa: F401
+        from aider.ui import (  # noqa: F401
             DockedPromptSession,
             LiveRichConsole,
             ThinkingStateManager,

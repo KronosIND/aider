@@ -140,7 +140,7 @@ class TestEndToEndIntegration:
         os.environ['TERM'] = 'xterm-256color'
         
         from aider.io import InputOutput
-        from aider.ui import (
+        from aider.ui import (  # noqa: F401
             DockedPromptSession,
             LiveOutputManager,
             LiveRichConsole,

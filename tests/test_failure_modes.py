@@ -7,7 +7,6 @@ Addresses Issue 24: Missing failure mode tests
 
 import asyncio
 import json
-import shlex
 import time
 from pathlib import Path
 from types import SimpleNamespace

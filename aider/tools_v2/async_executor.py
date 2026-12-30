@@ -354,7 +354,7 @@ class AsyncExecutor:
             True if called from within a running event loop, False otherwise.
         """
         try:
-            loop = asyncio.get_running_loop()
+            asyncio.get_running_loop()
             return True
         except RuntimeError:
             # No running loop in current thread

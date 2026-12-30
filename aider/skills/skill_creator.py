@@ -129,10 +129,10 @@ class SkillCreatorSkill(Skill, AgentSkillMixin):
                 context.io.tool_output(f"   Location: {save_path}")
                 context.io.tool_output(f"   Type: {skill_type}")
                 context.io.tool_output("")
-                context.io.tool_output(f"Use it immediately:")
+                context.io.tool_output("Use it immediately:")
                 context.io.tool_output(f"  aider --skill run {skill_name}")
                 context.io.tool_output("")
-                context.io.tool_output(f"Edit it later:")
+                context.io.tool_output("Edit it later:")
                 context.io.tool_output(f"  aider --skill run skill-editor skill={skill_name}")
             
             return result
@@ -278,10 +278,10 @@ class SkillCreatorSkill(Skill, AgentSkillMixin):
             context.io.tool_output(f"✅ Created OpenClaw skill: {name}")
             context.io.tool_output(f"   Location: {skill_dir}")
             context.io.tool_output("")
-            context.io.tool_output(f"To use with OpenClaw:")
+            context.io.tool_output("To use with OpenClaw:")
             context.io.tool_output(f"  cp -r {skill_dir} ~/.openclaw/skills/")
             context.io.tool_output("")
-            context.io.tool_output(f"To package for distribution:")
+            context.io.tool_output("To package for distribution:")
             context.io.tool_output(f"  cd {base_path} && zip -r {name}.skill {name}")
         
         return SkillResult(

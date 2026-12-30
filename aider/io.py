@@ -7,8 +7,7 @@ import shutil
 import signal
 import subprocess
 import sys
-import threading
-
+import tempfile
 import threading
 import time
 import webbrowser
@@ -18,7 +17,7 @@ from datetime import datetime
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, List, Optional
 
 from prompt_toolkit.completion import Completer, Completion, ThreadedCompleter
 from prompt_toolkit.cursor_shapes import ModalCursorShapeConfig
@@ -555,22 +554,6 @@ class InputOutput:
             return self._docked_prompt
         return self._async_prompt_session
 
-    def set_model(self, model_name):
-        """Update model name in status bar."""
-        self.status_data["model_name"] = model_name
-        if self._docked_prompt:
-            self._docked_prompt.update_status(model_name=model_name)
-
-    def set_git_branch(self, branch_name):
-        """Update git branch in status bar."""
-        self.status_data["git_branch"] = branch_name
-        if self._docked_prompt:
-            self._docked_prompt.update_status(git_branch=branch_name)
-
-    def set_mode(self, mode):
-        """Update mode in status bar (CHAT, AUTO, ARCHITECT, ASK)."""
-        self.status_data["mode"] = mode.upper()
-    
     def _on_mode_toggle(self, mode: PromptMode):
         """Handle prompt mode toggle."""
         if mode == PromptMode.SHELL:
@@ -657,7 +640,6 @@ class InputOutput:
         model = self.status_data.get("model_name", "unknown")
         phase = self.status_data.get("phase", "Idle")
         cost = self.status_data.get("cost", 0.0)
-        percentage = self.status_data.get("percentage", 0.0)
         agents = self.status_data.get("agents", 0)
         hint = self.status_data.get("hint", "")
 
