@@ -339,6 +339,20 @@ class OpenClawBridge:
             except json.JSONDecodeError:
                 pass
 
+        # Structured parse of `metadata`: accepts both a YAML mapping and inline
+        # JSON (single- or multi-line; JSON is valid YAML flow syntax). Overrides
+        # the regex-based values above when it succeeds.
+        parsed_metadata = self._parse_frontmatter_metadata(frontmatter)
+        if parsed_metadata:
+            raw_metadata = parsed_metadata
+            oc_data = parsed_metadata.get("openclaw")
+            if isinstance(oc_data, dict):
+                emoji = str(oc_data.get("emoji") or emoji)
+                if isinstance(oc_data.get("requires"), dict):
+                    requires = oc_data["requires"]
+                if isinstance(oc_data.get("install"), list):
+                    install = oc_data["install"]
+
         # Fallback description extraction from body
         if not description:
             description = self._extract_description(content) or f"OpenClaw skill: {name}"
@@ -352,6 +366,42 @@ class OpenClawBridge:
             homepage=homepage,
             raw_metadata=raw_metadata,
         )
+
+    @staticmethod
+    def _parse_frontmatter_metadata(frontmatter: str) -> Dict[str, Any]:
+        """
+        Return the frontmatter's ``metadata`` value as a dict ({} if absent/invalid).
+
+        Handles ``metadata:`` written as a YAML mapping, as inline JSON, or as a
+        quoted JSON string.
+        """
+        metadata = None
+        try:
+            import yaml
+
+            data = yaml.safe_load(frontmatter)
+            if isinstance(data, dict):
+                metadata = data.get("metadata")
+        except Exception:
+            metadata = None
+
+        if metadata is None:
+            # Frontmatter as a whole is not valid YAML (e.g. unquoted colons in the
+            # description): pull out a JSON object following `metadata:` directly.
+            match = re.search(r"^metadata:\s*(\{.*)$", frontmatter, re.MULTILINE | re.DOTALL)
+            if match:
+                try:
+                    metadata, _ = json.JSONDecoder().raw_decode(match.group(1))
+                except json.JSONDecodeError:
+                    metadata = None
+
+        if isinstance(metadata, str):
+            try:
+                metadata = json.loads(metadata)
+            except json.JSONDecodeError:
+                metadata = None
+
+        return metadata if isinstance(metadata, dict) else {}
 
     def _extract_description(self, content: str) -> Optional[str]:
         """Extract description from markdown body (first paragraph)."""
@@ -591,10 +641,35 @@ class OpenClawBridge:
             return None
 
         # Priority order for script names
+        action_us = action.replace("-", "_")
+        skill_us = skill_name.replace("-", "_")
         candidates = [
             scripts_dir / f"{action}.py",
             scripts_dir / f"{action}.sh",
             scripts_dir / action,
+            # <skill>_<action>, e.g. `comfyui status` -> comfyui_status.py
+            scripts_dir / f"{skill_name}_{action}.py",
+            scripts_dir / f"{skill_name}_{action}.sh",
+        ]
+        if action_us != action or skill_us != skill_name:
+            # dashed names, e.g. `pr-list` -> pr_list.py
+            candidates += [
+                scripts_dir / f"{action_us}.py",
+                scripts_dir / f"{action_us}.sh",
+                scripts_dir / f"{skill_us}_{action_us}.py",
+                scripts_dir / f"{skill_us}_{action_us}.sh",
+            ]
+        if action != "run":
+            # A single script named *_<action>, e.g. `comfyui status` -> comfy_status.py.
+            # Ambiguous matches are ignored.
+            suffixed = sorted(
+                p
+                for ext in ("py", "sh")
+                for p in scripts_dir.glob(f"*_{action_us}.{ext}")
+            )
+            if len(suffixed) == 1:
+                candidates.append(suffixed[0])
+        candidates += [
             scripts_dir / f"{skill_name}.py",
             scripts_dir / f"{skill_name}.sh",
             scripts_dir / skill_name,
