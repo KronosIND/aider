@@ -4,6 +4,9 @@ Smoke tests for main entry point methods.
 Verifies all method calls in main.py and main_async.py exist on IO.
 """
 
+import re
+from pathlib import Path
+
 
 class TestIOSmokeTests:
     """Verify IO class has all methods called by main/main_async."""
@@ -99,12 +102,17 @@ class TestMainEntryPoint:
 
     def test_version_matches(self):
         """Verify all version strings match."""
-        from aider import __version__
-        from aider._version import __version__ as _version
+        from aider import __version__, __version_info__
         from aider.main_async import run_async_main  # noqa: F401
 
+        # The package is built with the static version in pyproject.toml
+        pyproject = Path(__file__).parents[1] / "pyproject.toml"
+        project = pyproject.read_text(encoding="utf-8").split("[project]")[1]
+        declared = re.search(r'^version = "(.+)"$', project, re.MULTILINE).group(1)
+
         # These should all be the same
-        assert __version__ == _version
+        assert __version__ == declared
+        assert __version__ == ".".join(map(str, __version_info__))
         assert __version__ == "2.2.0"
 
 
