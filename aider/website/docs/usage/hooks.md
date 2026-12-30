@@ -6,219 +6,158 @@ nav_order: 110
 
 # Hooks
 
-Hooks allow you to extend aider's functionality by registering custom callbacks at specific lifecycle points.
+Hooks let you run your own Python code at points in aider's lifecycle: to log what
+happens, to change a command, message or set of edits, or to block one before it
+happens. Hooks are opt-in; aider runs none unless you load them.
 
-> **Accuracy note**: parts of this page describe the intended design rather than the
-> current implementation (for example `.aider-hooks.yml` is not loaded, and the hook
-> argument names shown below differ from the real ones). The authoritative reference
-> for hook points, signatures, the `pre_*` veto and bundled hooks is `HOOKS_README.md`
-> in the repository root.
+## Loading hooks
 
-## Overview
+Put one or more Python files in a directory and point aider at it:
 
-Aider provides two hook systems:
+```bash
+aider --hooks-dir ~/.aider/hooks/
+```
 
-1. **Basic Hooks** - Simple callback-based system
-2. **Advanced Hooks** - Type-safe system with configuration
+You can also set `AIDER_HOOKS_DIR`, or `hooks-dir:` in `.aider.conf.yml`. No
+directory is loaded by default, including `~/.aider/hooks/`.
 
-## Basic Hooks
-
-### Available Hook Points
-
-| Hook Point | When Triggered |
-|------------|----------------|
-| `pre_command` | Before executing a command |
-| `post_command` | After executing a command |
-| `pre_send` | Before sending messages to LLM |
-| `post_send` | After receiving LLM response |
-| `pre_edit` | Before applying file edits |
-| `post_edit` | After applying file edits |
-| `pre_summarize` | Before summarizing chat |
-| `post_summarize` | After summarizing chat |
-| `on_init` | When aider initializes |
-| `on_exit` | When aider exits |
-
-### Using Basic Hooks
-
-Create a hooks file (e.g., `~/.aider/hooks/my_hooks.py`):
+Every `*.py` file in the directory is loaded in alphabetical order, except files
+whose name starts with `_`. Each file must define `register_hooks`:
 
 ```python
 def register_hooks(hooks_manager):
-    """Register all hooks."""
     hooks_manager.register("pre_command", on_pre_command)
     hooks_manager.register("post_edit", on_post_edit)
 
-def on_pre_command(command, args):
-    """Called before any command executes."""
-    print(f"About to execute: {command}")
-    # Return None to allow, or (False, "message") to block
-    return None
+def on_pre_command(cmd_name, args, io, **kwargs):
+    io.tool_output(f"Executing command: {cmd_name}")
 
-def on_post_edit(filepath, content):
-    """Called after file edits are applied."""
-    print(f"File edited: {filepath}")
+def on_post_edit(edited_files, coder, **kwargs):
+    coder.io.tool_output(f"Edited: {', '.join(edited_files)}")
 ```
 
-### Loading Hooks
+A file that fails to load is skipped, and the error is only shown with `--verbose`.
 
-Aider automatically loads hooks from:
-- `~/.aider/hooks/*.py`
-- `AIDER_HOOKS_DIR` environment variable
+`--enable-skills --skill-path PATH` loads a `.py` file, or a directory of them, the
+same way.
 
-```bash
-export AIDER_HOOKS_DIR=/path/to/hooks
-aider
-```
+## Hook points
 
-## Advanced Hooks
+| Name | When it runs | Context keys | May return | Can block |
+|------|--------------|--------------|------------|-----------|
+| `pre_command` | Before a slash command (and `!cmd`) | `cmd_name`, `args`, `io` | `{"args": ...}` | yes |
+| `post_command` | After a command | `cmd_name`, `args`, `result`, `io` | | no |
+| `pre_send` | Before a chat message is sent to the LLM, including automatic follow-ups | `message`, `coder` | `{"message": ...}` | yes |
+| `post_send` | After the LLM responds | `message`, `response`, `coder` | | no |
+| `pre_edit` | Before edits are applied | `edits`, `coder` | `{"edits": ...}` | yes |
+| `post_edit` | After edits are applied | `edited_files`, `coder` | | no |
+| `pre_summarize` | Before the chat history is summarized | `messages`, `coder` | | yes |
+| `post_summarize` | After the chat history is summarized | `original_messages`, `summary`, `coder` | | no |
+| `on_init` | At startup, after hook files are loaded | `args`, `io` | | no |
+| `on_exit` | When the chat input ends (e.g. Ctrl-D), but not on `/exit` or `/quit` | `coder` | | no |
 
-Advanced hooks provide type safety, configuration, and execution history.
+`cmd_name` has no leading `/` and uses underscores, for example `read_only`.
 
-### Hook Points
+User interface events can also be observed by their names: `ui_phase_update`,
+`ui_cost_update`, `ui_agent_heartbeat`, `ui_tool_progress` and `ui_policy_check`.
+
+The `HookPoint` enum defines a few more points (`PRE_COMMIT`, `POST_COMMIT`,
+`FILE_ADDED`, `MODEL_SWITCH`, `ON_ERROR`, `ON_VALIDATION_FAIL`). Aider does not
+trigger them yet, so hooks registered there never run.
+
+## Callback signatures
+
+A callback can take its context in two ways. The signature is inspected when the
+hook is registered.
 
 ```python
-from aider.hooks_manager import HookPoint
+# One dict: a single parameter, or a first parameter named `context` or `ctx`
+def my_hook(context):
+    print(context["cmd_name"])
 
-HookPoint.PRE_COMMAND      # Before command execution
-HookPoint.POST_COMMAND     # After command execution
-HookPoint.PRE_SEND         # Before LLM request
-HookPoint.POST_SEND        # After LLM response
-HookPoint.PRE_EDIT         # Before file edit
-HookPoint.POST_EDIT        # After file edit
-HookPoint.PRE_COMMIT       # Before git commit
-HookPoint.POST_COMMIT      # After git commit
+# Keywords: anything else
+def my_hook(cmd_name, **kwargs):
+    print(cmd_name)
 ```
 
-### Using Advanced Hooks
+With keywords, `**kwargs` receives every key; without it you receive only the keys
+you name. If your callback requires a name that the hook point does not provide, it
+is skipped and you are warned once.
+
+## Blocking an action
+
+Hooks on `pre_command`, `pre_send`, `pre_edit` and `pre_summarize` can block the
+pending action, by returning a dict or raising `HookVeto`:
 
 ```python
-from aider.hooks_manager import HooksManager, HookPoint, HookConfig
+from aider.hooks import HookVeto
 
-manager = HooksManager()
+def no_shell(cmd_name, **kwargs):
+    if cmd_name == "run":
+        return {"block": True, "reason": "shell commands are disabled"}
 
-# Register with configuration
-manager.register_hook(
-    name="my-validation-hook",
-    hook_point=HookPoint.PRE_EDIT,
-    callback=validate_edit,
-    config=HookConfig(
-        priority=100,           # Higher = earlier execution
-        async_execution=False,  # Run synchronously
-        timeout=30.0,          # Timeout in seconds
-        retries=3,             # Retry on failure
-    )
-)
+def freeze_edits(context):
+    raise HookVeto("code freeze in effect")
 
-def validate_edit(filepath, content, **kwargs):
-    """Validate edits before they're applied."""
-    if "password" in content.lower():
-        return False, "Cannot commit passwords"
-    return True, None
+def register_hooks(hooks_manager):
+    hooks_manager.register("pre_command", no_shell)
+    hooks_manager.register("pre_edit", freeze_edits)
 ```
 
-## Example Hooks
+The action is skipped, the reason is shown, later hooks for that event do not run,
+and the matching `post_*` hooks do not fire. `blockReason` is accepted as an alias
+for `reason`.
 
-### Validate Commit Messages
+Any other exception raised by a hook is logged and ignored; it never blocks.
+
+A veto is not a security sandbox. Tool-calling coders can write files and run
+commands through their own tools, which do not pass through `pre_edit` or
+`pre_command`, and a tool coder run directly with a message does not call
+`pre_send`. `/undo` and git operations do not pass through `pre_edit` either.
+
+## Changing what happens
 
 ```python
-def on_pre_commit(message, files):
-    """Ensure commit messages follow conventions."""
-    if not message.startswith(("feat:", "fix:", "docs:")):
-        return False, "Commit message must start with feat:/fix:/docs:"
-    return True, None
+def strip_trailing_whitespace(edits, **kwargs):
+    cleaned = []
+    for path, original, updated in edits:
+        if path and path.endswith(".py"):
+            updated = "\n".join(line.rstrip() for line in updated.split("\n"))
+        cleaned.append((path, original, updated))
+    return {"edits": cleaned}
+
+def register_hooks(hooks_manager):
+    hooks_manager.register("pre_edit", strip_trailing_whitespace)
 ```
 
-### Log All Edits
+The shape of `edits` depends on the edit format in use. The example above fits the
+search/replace formats.
 
-```python
-import json
-from datetime import datetime
+## Bundled hook: stop flag and budget
 
-def on_post_edit(filepath, content, **kwargs):
-    """Log all edits to a file."""
-    with open("/tmp/aider-edits.log", "a") as f:
-        f.write(json.dumps({
-            "timestamp": datetime.now().isoformat(),
-            "file": filepath,
-            "size": len(content),
-        }) + "\n")
-```
+`aider/hooks/openclaw_governance_hook.py` makes aider honor the stop flag and budget
+file shared with OpenClaw skills. It only runs if you load it: copy it into your
+hooks directory, or pass `--hooks-dir <path-to>/aider/hooks`, which also loads the
+other bundled hooks.
 
-### Notify on Long Operations
+`ROOT` is `$OPENCLAW_ROOT_HOME`, or `~/.openclaw` if unset.
 
-```python
-import time
+| File | Override | Effect |
+|------|----------|--------|
+| `$ROOT/skills/enforce-safety/state/kill/GLOBAL.flag` | `OPENCLAW_STOP_FLAG` | While it exists, blocks `pre_send`, `pre_edit` and `pre_command` |
+| `$ROOT/skills/model-router/.budget_info` | `OPENCLAW_BUDGET_FILE` | At 100 percent or more, blocks `pre_send` unless `AIDER_IGNORE_BUDGET=1` |
 
-start_time = None
+While the stop flag exists, only local commands such as `/help`, `/exit`, `/ls`,
+`/drop` and `/diff` still work.
 
-def on_pre_send(messages, **kwargs):
-    """Track when LLM calls start."""
-    global start_time
-    start_time = time.time()
+## Not supported yet
 
-def on_post_send(response, **kwargs):
-    """Notify if LLM call took a long time."""
-    global start_time
-    if start_time:
-        elapsed = time.time() - start_time
-        if elapsed > 60:
-            print(f"⚠️  LLM call took {elapsed:.1f}s")
-```
+- A `.aider-hooks.yml` file is **not** loaded. `aider/hooks_config.py` can parse
+  one, but nothing uses it.
+- Hooks declared in a skill's `SKILL.md` metadata are **not** registered
+  automatically.
 
-## Configuration File
+## See also
 
-Create `.aider-hooks.yml` in your project root:
-
-```yaml
-hooks:
-  - name: security-check
-    hook_point: PRE_COMMIT
-    module: hooks.security
-    function: check_secrets
-    config:
-      priority: 100
-      timeout: 10
-
-  - name: format-check
-    hook_point: PRE_EDIT
-    module: hooks.formatting
-    function: validate_format
-    config:
-      priority: 50
-```
-
-## Hook Execution Order
-
-Hooks execute by priority (higher first):
-
-```
-Priority 100: Security checks
-Priority 90:  Validation
-Priority 50:  Logging
-Priority 10:  Notifications
-```
-
-## Error Handling
-
-Hooks are wrapped in try-except blocks:
-
-```python
-def safe_hook(callback, *args, **kwargs):
-    try:
-        return callback(*args, **kwargs)
-    except Exception as e:
-        print(f"Hook error: {e}")
-        # Hooks don't crash aider
-```
-
-## Performance Considerations
-
-- Keep hooks fast (< 100ms)
-- Use async hooks for I/O operations
-- Set appropriate timeouts
-- Consider using `async_execution=True` for non-blocking hooks
-
-## See Also
-
-- [Configuration](/docs/config.html) - General configuration
-- [Scripting](/docs/scripting.html) - Scripting aider
+`HOOKS_README.md` in the repository root has more examples and the `HooksManager`
+API. `aider/hooks_example.py` is a commented example hook file.
