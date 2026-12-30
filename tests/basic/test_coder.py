@@ -1699,12 +1699,14 @@ This command will print 'Hello, World!' to the console."""
             coder.summarizer.too_big.return_value = False
             coder.cur_messages = [{"role": "user", "content": "Test task"}]
             coder.done_messages = []
+            # Project memory would ask the embeddings API to index the plan
+            coder.project_memory = MagicMock()
 
             # Mock the critique_plan to avoid reviewer calls
             with patch.object(coder, "critique_plan", return_value="PASSED"):
                 # Mock editor_coder creation and execution
                 mock_editor = MagicMock()
-                with patch("aider.coders.architect_coder.Coder.create", return_value=mock_editor):
+                with patch("aider.coders.architect_coder.create_coder", return_value=mock_editor):
                     # Set partial response content
                     coder.partial_response_content = "Make these changes to the code"
 
@@ -1735,12 +1737,14 @@ This command will print 'Hello, World!' to the console."""
             coder.summarizer.too_big.return_value = False
             coder.cur_messages = [{"role": "user", "content": "Test task"}]
             coder.done_messages = []
+            # Project memory would ask the embeddings API to index the plan
+            coder.project_memory = MagicMock()
 
             # Mock the critique_plan to avoid reviewer calls
             with patch.object(coder, "critique_plan", return_value="PASSED"):
                 # Mock editor_coder creation and execution
                 mock_editor = MagicMock()
-                with patch("aider.coders.architect_coder.Coder.create", return_value=mock_editor):
+                with patch("aider.coders.architect_coder.create_coder", return_value=mock_editor):
                     # Set partial response content
                     coder.partial_response_content = "Make these changes to the code"
 
@@ -1769,12 +1773,14 @@ This command will print 'Hello, World!' to the console."""
             coder.total_cost = 0
             coder.cur_messages = [{"role": "user", "content": "Test task"}]
             coder.done_messages = []
+            # Project memory would ask the embeddings API to index the plan
+            coder.project_memory = MagicMock()
 
             # Mock the critique_plan to avoid reviewer calls
             with patch.object(coder, "critique_plan", return_value="PASSED"):
                 # Mock editor_coder creation and execution
                 mock_editor = MagicMock()
-                with patch("aider.coders.architect_coder.Coder.create", return_value=mock_editor):
+                with patch("aider.coders.architect_coder.create_coder", return_value=mock_editor):
                     # Set partial response content
                     coder.partial_response_content = "Make these changes to the code"
 
