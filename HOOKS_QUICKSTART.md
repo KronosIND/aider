@@ -25,9 +25,14 @@ aider --enable-skills --skill-path ~/.openclaw/skills
 aider --hooks-dir ~/.aider/hooks --enable-skills
 ```
 
-### 3. Or Use Configuration File
+### 3. Configuration File (not wired yet)
 
-Create `.aider-hooks.yml` in your project or home directory:
+> **Status**: `.aider-hooks.yml` is parsed and validated by `aider/hooks_config.py`,
+> but aider does not load it at startup and nothing registers hooks from it. The YAML
+> examples in this guide describe the intended format only; use hook files with
+> `--hooks-dir` today.
+
+Intended format, `.aider-hooks.yml` in your project or home directory:
 
 ```yaml
 enabled: true
@@ -87,6 +92,35 @@ Run Aider with your hook:
 aider --hooks-dir ~/.aider/hooks
 ```
 
+### Hook signatures
+
+The context variables in the table below are passed as keyword arguments, so name the
+ones you need and add `**kwargs` for the rest (as above). Alternatively take a single
+parameter and receive the whole context as a dict:
+
+```python
+def log_command(context):
+    context["io"].tool_output(f"[my_hook] Executing /{context['cmd_name']}")
+```
+
+A hook whose required parameters are not in the context is skipped with a one-time
+warning.
+
+### Blocking an action
+
+`pre_command`, `pre_send`, `pre_edit` and `pre_summarize` hooks can veto:
+
+```python
+from aider.hooks import HookVeto
+
+def guard(cmd_name, args, **kwargs):
+    if cmd_name == "run" and "rm -rf" in args:
+        return {"block": True, "reason": "refusing rm -rf"}   # or: raise HookVeto("...")
+```
+
+The action is skipped and the reason shown. See `HOOKS_README.md` for details and for
+the bundled `openclaw_governance_hook.py` (shared OpenClaw stop flag and budget).
+
 ## Available Hook Points
 
 | Hook Point | When Fired | Context Variables |
@@ -97,10 +131,13 @@ aider --hooks-dir ~/.aider/hooks
 | `post_send` | After LLM response | `message`, `response`, `coder` |
 | `pre_edit` | Before file edits | `edits`, `coder` |
 | `post_edit` | After file edits | `edited_files`, `coder` |
-| `pre_commit` | Before git commit | `files`, `message`, `coder` |
-| `post_commit` | After git commit | `files`, `message`, `hash`, `coder` |
+| `pre_summarize` | Before history summarization | `messages`, `coder` |
+| `post_summarize` | After history summarization | `original_messages`, `summary`, `coder` |
 | `on_init` | When Aider starts | `args`, `io` |
 | `on_exit` | When Aider exits | `coder` |
+
+`pre_commit` / `post_commit` exist as `HookPoint` values but are not fired by aider and
+cannot be registered with `hooks_manager.register()`.
 
 ## Using OpenClaw Skills
 
@@ -114,10 +151,16 @@ aider --hooks-dir ~/.aider/hooks
 ### Run a Skill
 
 ```bash
-/skill run github pr-list
 /skill run kimi
-/skill run comfyui status
+/skill run github action=pr-list
+/skill run comfyui action=status
 ```
+
+Skill arguments are `key=value` pairs; for OpenClaw skills `action` selects the script
+in the skill's `scripts/` directory. Resolution order: `<action>.py|.sh`, `<action>`,
+`<skill>_<action>.py|.sh`, the same with dashes as underscores, a single script named
+`*_<action>.py|.sh` (e.g. `comfy_status.py` for `action=status`), then
+`<skill>.py|.sh`, `<skill>`, `run.py|.sh`, `run`.
 
 ### Get Skill Info
 
@@ -125,9 +168,10 @@ aider --hooks-dir ~/.aider/hooks
 /skill info kimi
 ```
 
-### Register Skill as Hook
+### Register Skill as Hook (not wired yet)
 
-Add to `.aider-hooks.yml`:
+Neither `.aider-hooks.yml` nor hooks declared in a skill's `SKILL.md` metadata are
+registered automatically (see `HOOKS_README.md`, "Not Wired Yet"). Intended format:
 
 ```yaml
 hooks:
@@ -200,7 +244,9 @@ def add_copyright(edits, coder, **kwargs):
     return {"edits": modified_edits}
 ```
 
-## Configuration Options
+## Configuration Options (not wired yet)
+
+These describe the `.aider-hooks.yml` format, which aider does not load yet.
 
 ### Hook Configuration
 
@@ -239,17 +285,16 @@ condition: "any(f.endswith('.py') for f in edited_files) and len(edited_files) <
 
 | Variable | Description |
 |----------|-------------|
-| `AIDER_HOOKS_ENABLED` | Enable/disable all hooks |
-| `AIDER_HOOKS_VERBOSE` | Enable verbose logging |
-| `AIDER_HOOKS_CONFIG` | Path to config file |
 | `OPENCLAW_SKILLS_PATH` | Additional skill search paths |
+| `OPENCLAW_ROOT_HOME`, `OPENCLAW_STOP_FLAG`, `OPENCLAW_BUDGET_FILE`, `AIDER_IGNORE_BUDGET` | Used by the opt-in `openclaw_governance_hook.py` |
+| `AIDER_HOOKS_ENABLED`, `AIDER_HOOKS_VERBOSE`, `AIDER_HOOKS_CONFIG` | Only read by the `.aider-hooks.yml` loader, which is not wired yet (no effect) |
 
 ## Debugging Hooks
 
 ### Enable Verbose Mode
 
 ```bash
-aider --hooks-dir ~/.aider/hooks --hooks-verbose
+aider --hooks-dir ~/.aider/hooks --verbose
 ```
 
 ### Add Logging
@@ -289,9 +334,10 @@ See `aider/hooks_example.py` for complete examples including:
 ### Hook Not Running
 
 1. Check hook is registered: Add print in `register_hooks`
-2. Check hook is enabled: Verify in config file
-3. Check condition: Ensure condition evaluates to True
-4. Check verbose output: Run with `--hooks-verbose`
+2. Check the signature: parameter names must match the context variables above
+   (a mismatch is reported once as a warning)
+3. Check the file name: files starting with `_` are not loaded from `--hooks-dir`
+4. Check verbose output: Run with `--verbose`
 
 ### Skill Not Found
 
@@ -309,7 +355,7 @@ See `aider/hooks_example.py` for complete examples including:
 
 ## Getting Help
 
+- Reference: `HOOKS_README.md`
 - Documentation: `aider/openclaw_conventions.md`
-- Design Doc: `aider/OPENCLAW_HOOKS_DESIGN.md`
+- Design Doc: `OPENCLAW_HOOKS_DESIGN.md` (design notes; not everything is implemented)
 - Examples: `aider/hooks_example.py`
-- Config Example: `aider/.aider-hooks.yml.example`

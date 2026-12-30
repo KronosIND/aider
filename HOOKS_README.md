@@ -2,7 +2,7 @@
 
 This document describes the hooks system added to Aider, which allows users to extend Aider's functionality by executing custom code at specific points in the lifecycle.
 
-> **Note**: As of v2.1.0, hooks are unified in `aider/hooks_manager.py`. The `aider/hooks.py` module is now a compatibility shim that preserves the legacy API. For advanced hooks with OpenClaw integration, type-safe enums, and configuration options, see `aider/hooks_manager.py` and `AGENTS.md`.
+> **Note**: Since v2.1.0 (current package version: 2.2.0), hooks are unified in `aider/hooks_manager.py`. The `aider/hooks.py` module is now a compatibility shim that preserves the legacy API. For advanced hooks with OpenClaw integration, type-safe enums, and configuration options, see `aider/hooks_manager.py` and `AGENTS.md`.
 
 ## Overview
 
@@ -12,6 +12,7 @@ The hooks system provides a flexible way to customize Aider's behavior without m
 - Pre-process or post-process edits
 - Integrate with external tools
 - Implement custom workflows
+- Block (veto) a command, message, edit or summarization before it happens
 
 ## CLI Arguments
 
@@ -25,18 +26,25 @@ The following new command-line arguments have been added:
 
 ## Available Hook Points
 
+The "Arguments" listed for each hook are the keys of that hook's *context*. See
+[Hook Signatures](#hook-signatures) for how they reach your function, and
+[Blocking an Action (Veto)](#blocking-an-action-veto) for how `pre_*` hooks can block.
+
 ### Command Hooks
 - `pre_command` - Called before a command is executed
-  - Arguments: `cmd_name`, `args`, `io`
+  - Arguments: `cmd_name` (canonical name, dashes as underscores, no leading `/`), `args`, `io`
   - Can return: `{"args": new_args}` to modify command arguments
+  - Can veto: yes
   
 - `post_command` - Called after a command is executed
   - Arguments: `cmd_name`, `args`, `result`, `io`
 
 ### Message/LLM Hooks
-- `pre_send` - Called before sending a message to the LLM
-  - Arguments: `message`, `coder`
+- `pre_send` - Called before each message is sent to the LLM (the user's message and
+  any automatic follow-up "reflection" messages), in terminal, async and GUI modes
+  - Arguments: `message` (str), `coder`
   - Can return: `{"message": new_message}` to modify the message
+  - Can veto: yes
   
 - `post_send` - Called after receiving a response from the LLM
   - Arguments: `message`, `response`, `coder`
@@ -45,6 +53,7 @@ The following new command-line arguments have been added:
 - `pre_edit` - Called before applying edits to files
   - Arguments: `edits`, `coder`
   - Can return: `{"edits": new_edits}` to modify the edits
+  - Can veto: yes (no file is changed)
   
 - `post_edit` - Called after applying edits to files
   - Arguments: `edited_files`, `coder`
@@ -52,6 +61,7 @@ The following new command-line arguments have been added:
 ### Summarization Hooks
 - `pre_summarize` - Called before chat history summarization
   - Arguments: `messages`, `coder`
+  - Can veto: yes (the history is left unsummarized)
   
 - `post_summarize` - Called after chat history summarization
   - Arguments: `original_messages`, `summary`, `coder`
@@ -62,6 +72,85 @@ The following new command-line arguments have been added:
   
 - `on_exit` - Called when Aider is about to exit
   - Arguments: `coder`
+
+## Hook Signatures
+
+The dispatcher inspects each callback's signature once, when it is registered, and
+supports two styles:
+
+```python
+# 1. Context style: a single parameter (any name), or a first parameter named
+#    `context`/`ctx`. Receives the whole context as one dict.
+def my_hook(context):
+    print(context["cmd_name"])
+
+# 2. Keyword style: anything else. The context is expanded as keyword arguments.
+def my_hook(cmd_name, args, io, **kwargs):
+    print(cmd_name)
+```
+
+In keyword style, a callback with `**kwargs` receives every context key; one without
+it receives only the keys it names (e.g. `def my_hook(coder)`). Always adding
+`**kwargs` is recommended so new context keys never break your hook.
+
+If a keyword-style callback requires a name the hook point does not provide (for
+example `messages` on `pre_send`, which provides `message`), the hook is skipped and a
+warning naming the available keys is logged once per hook (and shown via the IO).
+Callables whose signature is `(*args, **kwargs)` or cannot be inspected get the dict.
+
+## Blocking an Action (Veto)
+
+Hooks on `pre_command`, `pre_send`, `pre_edit` and `pre_summarize` (only these) can
+block the pending action, either by returning a dict or by raising `HookVeto`:
+
+```python
+from aider.hooks import HookVeto
+
+def no_shell(cmd_name, **kwargs):
+    if cmd_name == "run":
+        return {"block": True, "reason": "shell commands are disabled"}
+
+def freeze_edits(edits, **kwargs):
+    raise HookVeto("code freeze in effect")
+```
+
+- `blockReason` is accepted as an alias for `reason` (matching OpenClaw's
+  `{block, blockReason}` convention).
+- On a veto, remaining hooks for that event are not run, the action is skipped
+  (command not executed / message not sent / no edits applied / no summarization) and
+  the reason is shown to the user. The matching `post_*` hooks do not fire.
+- `HooksManager.execute()` reports it as `result["blocked"]`, `result["block_reason"]`
+  and `result["blocked_by"]`.
+- At any other hook point `{"block": ...}` is just data and `HookVeto` is treated like
+  any other hook exception.
+- Any *other* exception in a hook is still logged and swallowed; it never blocks.
+
+Not covered by the veto: `aider --apply FILE` calls the same edit path so `pre_edit`
+vetoes apply there too, but edits made by tools/agents that write files without
+going through `apply_updates()` (e.g. tool-calling coders, `/undo`, git operations)
+do not pass through `pre_edit`.
+
+## Bundled Hook: OpenClaw Governance (stop flag + budget)
+
+`aider/hooks/openclaw_governance_hook.py` makes aider honour the stop flag and budget
+file shared by the OpenClaw skills. It is **opt-in**: it only runs when loaded via
+`--hooks-dir` (copy the file into your hooks directory, or use
+`--hooks-dir <path-to>/aider/hooks`, which also loads the other bundled hooks).
+
+With `ROOT` = `$OPENCLAW_ROOT_HOME` (default `~/.openclaw`):
+
+| File | Override | Effect while present |
+|------|----------|----------------------|
+| `$ROOT/skills/enforce-safety/state/kill/GLOBAL.flag` | `OPENCLAW_STOP_FLAG` | Vetoes `pre_send`, `pre_edit` and `pre_command`. The file's existence alone means stop; a JSON `reason`/`ts` inside is shown if present. |
+| `$ROOT/skills/model-router/.budget_info` (`spent:limit:percent:use_or`) | `OPENCLAW_BUDGET_FILE` | When `percent >= 100`, vetoes `pre_send` unless `AIDER_IGNORE_BUDGET=1`. |
+
+While the stop flag exists, all slash commands are blocked except a small allowlist of
+local, harmless ones (`/help`, `/exit`, `/quit`, `/ls`, `/tokens`, `/cost`,
+`/settings`, `/config`, `/shortcuts`, `/welcome`, `/clear`, `/reset`, `/drop`,
+`/diff`). Shell commands (`/run`, `!cmd`, `/test`, `/lint`, `/git`) could be singled
+out by name, but many other commands also start LLM calls, agents or subprocesses, so
+the hook deliberately blocks everything not on the allowlist. Missing files (and a
+malformed budget file) are a no-op.
 
 ## Creating Hook Files
 
@@ -165,7 +254,6 @@ The `HooksManager` class manages hook registration and execution.
 
 #### Properties
 
-- `hooks` - Dictionary of all hook names and their callbacks
 - `loaded_modules` - List of loaded hook module paths
 - `verbose` - Enable verbose logging of hook operations
 
@@ -173,9 +261,12 @@ The `HooksManager` class manages hook registration and execution.
 
 Hooks are executed in a try-except block to prevent hook failures from crashing Aider:
 
-- If a hook raises an exception, it's logged (if verbose mode is enabled)
+- If a hook raises an exception, it's logged (logger `aider.hooks_manager`, warning level)
 - Other hooks continue to execute
 - Aider's normal operation continues
+- A signature mismatch is reported once per hook as a warning (see [Hook Signatures](#hook-signatures))
+- The only way a hook stops an action is an explicit veto from a `pre_*` hook
+  (see [Blocking an Action (Veto)](#blocking-an-action-veto))
 
 To debug hooks, run Aider with `-v` or `--verbose` flag.
 
@@ -189,17 +280,32 @@ To debug hooks, run Aider with `-v` or `--verbose` flag.
 
 ## File Locations
 
-- **Unified hooks**: `aider/hooks_manager.py` (v2.1.0)
-- **Configuration**: `aider/hooks_config.py` - `HookConfig`, `HookPoint` enum, priority/timeout/retry settings
+- **Unified hooks**: `aider/hooks_manager.py` (since v2.1.0)
+- **Configuration**: `aider/hooks_config.py` - parser/validator for `.aider-hooks.yml`
+  (**not wired**: nothing loads it at startup or registers hooks from it yet)
 - **Legacy compatibility**: `aider/hooks.py` (shim)
-- **Bootstrap**: `aider/hooks_bootstrap.py` (v2.1.0)
+- **Bootstrap**: `aider/hooks_bootstrap.py` (since v2.1.0)
 - **Example hooks**: `aider/hooks_example.py`
 
-### Hook Implementations (`hooks/`)
+### Hook Implementations (`aider/hooks/`)
 
-- **`hooks/__init__.py`** - Package exports
-- **`hooks/cli_agent_hook.py`** - CLI agent lifecycle hooks (pre/post spawn callbacks)
-- **`hooks/gateway_tier_hook.py`** - Gateway tier management hooks (routing decisions)
+None of these are enabled automatically; load them with `--hooks-dir`.
+
+- **`aider/hooks/__init__.py`** - Package exports (same API as `aider.hooks`)
+- **`aider/hooks/cli_agent_hook.py`** - Adds the `/cli` command; its `pre_send` hook only
+  records a hint when the model name starts with `cli:`
+- **`aider/hooks/gateway_tier_hook.py`** - Recommends a gateway tier (`@speed`/`@intel`) from
+  message complexity. Advisory only: it does not switch the model
+- **`aider/hooks/openclaw_governance_hook.py`** - Stop flag / budget enforcement (see above)
+
+### Not Wired Yet
+
+- **`.aider-hooks.yml`**: `aider/hooks_config.py` can parse and validate it, but aider
+  never loads it. Use hook files with `--hooks-dir`.
+- **Hooks declared in a skill's `SKILL.md` metadata** (`metadata.hooks`):
+  `HooksManager.register_skill_hooks(skill_name)` exists (and passes the context to the
+  skill script as JSON in `HOOK_CONTEXT`), but nothing calls it at startup, so such
+  hooks only run if your own hook file calls it from `register_hooks`.
 
 ### Integration Points
 

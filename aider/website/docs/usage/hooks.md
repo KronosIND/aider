@@ -8,6 +8,12 @@ nav_order: 110
 
 Hooks allow you to extend aider's functionality by registering custom callbacks at specific lifecycle points.
 
+> **Accuracy note**: parts of this page describe the intended design rather than the
+> current implementation (for example `.aider-hooks.yml` is not loaded, and the hook
+> argument names shown below differ from the real ones). The authoritative reference
+> for hook points, signatures, the `pre_*` veto and bundled hooks is `HOOKS_README.md`
+> in the repository root.
+
 ## Overview
 
 Aider provides two hook systems:

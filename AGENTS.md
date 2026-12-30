@@ -1,7 +1,7 @@
 # Aider - AI Pair Programming in Your Terminal
 
 > **Last Updated**: 2026-03-19  
-> **Version**: 2.1.0 (Modularized Architecture)
+> **Version**: 2.2.0 (Modularized Architecture, introduced in 2.1.0)
 > **Python Support**: 3.10, 3.11, 3.12, 3.13, 3.14  
 > **Documentation**: [Index](DOCUMENTATION_INDEX.md) | [OpenClaw](OPENCLAW_INTEGRATION.md) | [Skills](SKILLS.md)
 > 
