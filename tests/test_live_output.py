@@ -2,6 +2,7 @@
 Tests for LiveOutputManager and LiveRichConsole.
 """
 
+from io import StringIO
 from unittest.mock import Mock
 
 import pytest
@@ -87,15 +88,38 @@ class TestLiveRichConsole:
 
         from aider.ui.live_output import LiveOutputManager, LiveRichConsole
 
-        live = LiveOutputManager()
-        base = Console()
+        base = Console(file=StringIO(), force_terminal=True)
+        live = LiveOutputManager(base)
         bridged = LiveRichConsole(live, base)
 
-        initial_count = len(live._output_buffer)
-        bridged.print("Test message")
+        # Output is only routed while the live area is showing
+        live.start()
+        try:
+            initial_count = len(live._output_buffer)
+            bridged.print("Test message")
 
-        # Should have added to live output
-        assert len(live._output_buffer) > initial_count
+            # Should have added to live output
+            assert len(live._output_buffer) > initial_count
+        finally:
+            live.stop()
+
+    def test_print_passthrough_when_live_inactive(self):
+        """Verify output is not swallowed while the live area is inactive."""
+        from rich.console import Console
+
+        from aider.ui.live_output import LiveOutputManager, LiveRichConsole
+
+        out = StringIO()
+        base = Console(file=out)
+        live = LiveOutputManager(base)
+        bridged = LiveRichConsole(live, base)
+
+        bridged.print("Printed message")
+        bridged.log("Logged message")
+
+        assert "Printed message" in out.getvalue()
+        assert "Logged message" in out.getvalue()
+        assert not live._output_buffer
 
     def test_print_passthrough_when_not_capturing(self):
         """Verify print passes through when not capturing."""
@@ -119,16 +143,20 @@ class TestLiveRichConsole:
 
         from aider.ui.live_output import LiveOutputManager, LiveRichConsole
 
-        live = LiveOutputManager()
-        base = Console()
+        base = Console(file=StringIO(), force_terminal=True)
+        live = LiveOutputManager(base)
         bridged = LiveRichConsole(live, base)
 
-        bridged.print("Line 1")
-        bridged.print("Line 2")
-        assert len(live._output_buffer) > 0
+        live.start()
+        try:
+            bridged.print("Line 1")
+            bridged.print("Line 2")
+            assert len(live._output_buffer) > 0
 
-        bridged.clear()
-        assert len(live._output_buffer) == 0
+            bridged.clear()
+            assert len(live._output_buffer) == 0
+        finally:
+            live.stop()
 
 
 class TestIOIntegration:
@@ -151,6 +179,7 @@ class TestIOIntegration:
         assert hasattr(io, "start_live_output")
         assert hasattr(io, "stop_live_output")
 
+    @pytest.mark.usefixtures("simulated_tty")
     def test_io_creates_live_output_with_docked_prompt(self):
         """Verify IO creates live output when using docked prompt."""
         import os
@@ -170,6 +199,7 @@ class TestIOIntegration:
         assert io._live_output is not None
         assert io._base_console is not None
 
+    @pytest.mark.usefixtures("simulated_tty")
     def test_io_uses_live_rich_console_with_docked_prompt(self):
         """Verify IO uses LiveRichConsole when docked prompt is active."""
         import os

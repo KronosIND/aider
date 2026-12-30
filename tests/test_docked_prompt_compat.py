@@ -61,6 +61,7 @@ class TestAsyncPromptSessionCompatibility:
         session.detach_running_prompt()
         assert not session._running
 
+    @pytest.mark.usefixtures("simulated_tty")
     def test_io_async_prompt_session_returns_docked(self):
         """Verify io.async_prompt_session returns docked prompt when active."""
         import os

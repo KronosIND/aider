@@ -68,6 +68,10 @@ class LiveOutputManager:
             # Clear buffer to free memory
             self._output_buffer.clear()
 
+    def add_output(self, text: str, style: Optional[str] = None) -> None:
+        """Add a line of plain text, optionally styled, to the output area."""
+        self.add_renderable(Text(text, style=style or ""))
+
     def add_renderable(self, renderable: RenderableType, append: bool = False) -> None:
         """Add a rich renderable directly to the output area."""
         with self._lock:
@@ -131,10 +135,16 @@ class LiveRichConsole:
         self._live = live_manager
         self._base = base_console
         self._capturing = True
-        # Cache a capture console to avoid repeated instantiation
-        self._capture_console = Console(
-            width=self._base.width, force_terminal=True, color_system=self._base.color_system
-        )
+        self._capture_console_cache: Optional[Console] = None
+
+    @property
+    def _capture_console(self) -> Console:
+        """Console used to render to a string, built on first use and cached."""
+        if self._capture_console_cache is None:
+            self._capture_console_cache = Console(
+                width=self._base.width, force_terminal=True, color_system=self._base.color_system
+            )
+        return self._capture_console_cache
 
     def print(self, *objects: Any, **kwargs: Any) -> None:
         """Print to the live output area or base console."""
@@ -175,6 +185,10 @@ class LiveRichConsole:
 
     def log(self, *objects: Any, **kwargs: Any) -> None:
         """Log to the live area."""
+        if not self._capturing or not self._live.is_active:
+            self._base.log(*objects, **kwargs)
+            return
+
         # Logs usually include timestamps, we'll let Rich handle it in a capture
         from rich.console import Console
 

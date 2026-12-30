@@ -106,6 +106,7 @@ class TestIOCommandIntegration:
             # IO should not modify input
             assert "/" in inp or inp.startswith("/") or True  # Just verify format
 
+    @pytest.mark.usefixtures("simulated_tty")
     def test_docked_prompt_does_not_filter_commands(self, io):
         """Verify docked prompt doesn't filter out / commands."""
         # The docked prompt is just a UI layer

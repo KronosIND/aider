@@ -2,6 +2,8 @@ import unittest
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
+import pytest
+
 from aider.io import InputOutput
 
 
@@ -31,14 +33,15 @@ class TestUnifiedIOSmoke(IsolatedAsyncioTestCase):
         io.set_mode("AUTO")
         self.assertEqual(io.status_data["mode"], "AUTO")
 
-    @patch("aider.ui.DockedPromptSession")
-    @patch("aider.ui.live_output.LiveOutputManager")
+    @pytest.mark.usefixtures("simulated_tty")
+    @patch("aider.io.DockedPromptSession")
+    @patch("aider.io.LiveOutputManager")
     def test_docked_prompt_init(self, mock_live, mock_docked):
         """Verify docked prompt and live output are initialized when enabled."""
         with patch.dict("os.environ", {"AIDER_DOCKED_PROMPT": "1"}):
             io = InputOutput(pretty=True, fancy_input=True)
-            self.assertIsNotNone(io._docked_prompt)
-            self.assertIsNotNone(io._live_output)
+            self.assertIs(io._docked_prompt, mock_docked.return_value)
+            self.assertIs(io._live_output, mock_live.return_value)
             from aider.ui.live_output import LiveRichConsole
 
             self.assertIsInstance(io.console, LiveRichConsole)

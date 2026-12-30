@@ -2,6 +2,8 @@
 Test that all UI components are properly exported.
 """
 
+from io import StringIO
+
 import pytest
 
 
@@ -136,19 +138,25 @@ class TestLiveRichConsoleFunctionality:
 
         from aider.ui import LiveOutputManager, LiveRichConsole
 
-        live = LiveOutputManager()
-        base = Console()
+        base = Console(file=StringIO(), force_terminal=True)
+        live = LiveOutputManager(base)
         bridged = LiveRichConsole(live, base)
 
-        initial = len(live._output_buffer)
-        bridged.print("Test message")
+        # Output is only routed while the live area is showing
+        live.start()
+        try:
+            initial = len(live._output_buffer)
+            bridged.print("Test message")
 
-        assert len(live._output_buffer) > initial
+            assert len(live._output_buffer) > initial
+        finally:
+            live.stop()
 
 
 class TestEndToEndIntegration:
     """Test end-to-end integration of all components."""
 
+    @pytest.mark.usefixtures("simulated_tty")
     def test_full_ui_stack_creation(self):
         """Verify full UI stack can be created."""
         import os

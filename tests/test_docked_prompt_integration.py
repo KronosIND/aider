@@ -92,6 +92,7 @@ class TestIOCompleteInterface:
             input_history_file="/tmp/test_history",
         )
 
+    @pytest.mark.usefixtures("simulated_tty")
     def test_io_has_docked_prompt(self, io):
         """Verify docked prompt is created."""
         assert io._docked_prompt is not None
@@ -127,22 +128,26 @@ class TestIOCompleteInterface:
         for attr in required_attrs:
             assert hasattr(io, attr), f"Missing attribute: {attr}"
 
+    @pytest.mark.usefixtures("simulated_tty")
     def test_set_model_updates_docked_prompt(self, io):
         """Verify set_model updates docked prompt."""
         io.set_model("gpt-4")
         assert io._docked_prompt._status.model_name == "gpt-4"
 
+    @pytest.mark.usefixtures("simulated_tty")
     def test_set_git_branch_updates_docked_prompt(self, io):
         """Verify set_git_branch updates docked prompt."""
         io.set_git_branch("main")
         assert io._docked_prompt._status.git_branch == "main"
 
+    @pytest.mark.usefixtures("simulated_tty")
     def test_on_context_update_updates_docked_prompt(self, io):
         """Verify on_context_update updates docked prompt."""
         io.on_context_update(1000, 8000)
         assert io._docked_prompt._status.context_used == 1000
         assert io._docked_prompt._status.context_total == 8000
 
+    @pytest.mark.usefixtures("simulated_tty")
     def test_set_running_state_updates_docked_prompt(self, io):
         """Verify set_running_state updates docked prompt."""
         io.set_running_state(True)
