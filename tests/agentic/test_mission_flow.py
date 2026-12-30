@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 from aider.coders.architect_coder import ArchitectCoder
 from aider.io import InputOutput
 from aider.models import Model
+from aider.security.policy import PolicyEngine
 
 
 class TestArchitectMission(unittest.TestCase):
@@ -23,8 +24,9 @@ class TestArchitectMission(unittest.TestCase):
         self.model.editor_model = None
         self.model.editor_edit_format = "editor-whole"
 
-    @patch("aider.coders.base_coder.Coder.create")
-    def test_full_agentic_loop(self, mock_coder_create):
+    @patch("os.path.isfile", return_value=True)
+    @patch("aider.coders.architect_coder.create_coder")
+    def test_full_agentic_loop(self, mock_coder_create, _mock_isfile):
         """
         Verify that Architect correctly sequences:
         Librarian -> Reviewer -> Editor -> Proactive Monitor
@@ -42,12 +44,10 @@ class TestArchitectMission(unittest.TestCase):
 
         # Route create calls to the correct mock
         def side_effect(*args, **kwargs):
-            from_coder = kwargs.get("from_coder")
-            prompts = getattr(from_coder, "gpt_prompts", None)
-            p_str = str(type(prompts))
-            if "Librarian" in p_str:
+            edit_format = kwargs.get("edit_format")
+            if edit_format == "tool":
                 return mock_librarian
-            if "Reviewer" in p_str:
+            if edit_format == "ask":
                 return mock_reviewer
             return mock_editor
 
@@ -69,6 +69,15 @@ class TestArchitectMission(unittest.TestCase):
             coder.a2a_bus = MagicMock()
             coder.root = "/project"
             coder._critique_count = 0
+
+            # Collaborators normally set up by __init__
+            coder.project_memory = MagicMock()
+            coder.project_memory.get_relevant_past_tasks.return_value = ""
+            coder.audit_manager = MagicMock()
+            coder.policy_engine = PolicyEngine()
+            coder.coordination_only = False
+            coder.verbose = False
+            coder.total_cost = 0.0
 
             # Attributes for ToolEnabledCoderV2.run()
             coder.tool_call_count = 0

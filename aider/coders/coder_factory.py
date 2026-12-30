@@ -134,6 +134,8 @@ class CoderFactoryImpl:
             return dict(kwargs)
 
         use_kwargs = dict(from_coder.original_kwargs)
+        # Only ArchitectCoder accepts this; other coders cloned from it must not get it
+        use_kwargs.pop("coordination_only", None)
 
         done_messages = self.maybe_summarize_messages(
             from_coder, edit_format, io, summarize_from_coder

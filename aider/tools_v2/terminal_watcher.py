@@ -46,6 +46,10 @@ class BackgroundProcess:
                 self.buffer.append(f"ERROR: Failed to start: {e}")
             return False
 
+    def is_running(self) -> bool:
+        """Whether the process was started and has not exited."""
+        return bool(self.running and self.process and self.process.poll() is None)
+
     def send_input(self, text: str):
         """Send text to the process's stdin and log it."""
         if self.process and self.process.stdin:

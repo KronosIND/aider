@@ -42,7 +42,7 @@ class TestArchitectPhaseDiscovery:
                 architect.root = "/fake/root"
 
                 # Perform research
-                await architect.perform_research("database queries")
+                architect.perform_research("database queries")
 
                 # Verify files were added
                 assert architect.research_done is True
@@ -62,7 +62,7 @@ class TestArchitectPhaseDiscovery:
             mock_rglob.return_value = iter(mock_files)
 
             with patch("os.path.isfile", return_value=True):
-                await architect.perform_research("test")
+                architect.perform_research("test")
 
                 # Should limit to 10 files
                 assert len(architect.abs_fnames) <= 10
@@ -81,7 +81,7 @@ class TestArchitectStructuralCritique:
         architect.gpt_prompts = ReviewerPrompts()
 
         plan = "Change database connection to use connection pool"
-        critique = await architect.critique_plan(plan)
+        critique = architect.critique_plan(plan)
 
         # Critique should complete
         assert critique is not None
@@ -98,7 +98,7 @@ class TestArchitectStructuralCritique:
 
         # Provide a problematic plan
         plan = "This is a bad plan that will definitely fail review"
-        critique = await architect.critique_plan(plan)
+        critique = architect.critique_plan(plan)
 
         # Critique should complete
         assert critique is not None
@@ -247,8 +247,8 @@ class TestArchitectProactiveMonitoring:
         architect.reply_completed()
 
         # Verify error was detected
-        # (Note: This would check the last_message or similar)
-        assert True  # Mock implementation
+        warnings = [c.args[0] for c in architect.io.tool_warning.call_args_list]
+        assert any("Detected potential issue" in w for w in warnings)
 
     @pytest.mark.asyncio
     async def test_proactive_monitoring_handles_stopped_process(self):
@@ -269,9 +269,71 @@ class TestArchitectProactiveMonitoring:
         # Simulate monitoring (should not crash)
         try:
             architect.reply_completed()
-            assert True  # Should not raise exception
+            warnings = [c.args[0] for c in architect.io.tool_warning.call_args_list]
+            assert any("has stopped" in w for w in warnings)
         except Exception as e:
             pytest.fail(f"Monitoring should handle stopped processes gracefully: {e}")
+
+
+class TestArchitectDiscoveryLimits:
+    """The 10-file cap and A2A replies, against real files and a real bus."""
+
+    def _architect(self, tmp_path):
+        from aider.coders.architect_coder import ArchitectCoder
+
+        architect = ArchitectCoder(io=Mock(), main_model=Mock())
+        architect.root = str(tmp_path)
+        for i in range(15):
+            (tmp_path / f"widget{i}.py").write_text("")
+        return architect
+
+    def test_librarian_answer_is_capped(self, tmp_path):
+        architect = self._architect(tmp_path)
+        architect.add_rel_fname = Mock()
+        librarian = Mock()
+        librarian.run.return_value = "FILES:\n" + "\n".join(f"widget{i}.py" for i in range(15))
+
+        with patch("aider.coders.architect_coder.create_coder", return_value=librarian):
+            architect.perform_research("widgets")
+
+        assert architect.add_rel_fname.call_count == 10
+
+    def test_name_search_fallback_is_capped(self, tmp_path):
+        architect = self._architect(tmp_path)
+
+        assert len(architect._find_files_by_name("repair the widget")) == 10
+
+    def test_unavailable_reviewer_is_not_reported_as_passed(self, tmp_path):
+        architect = self._architect(tmp_path)
+
+        with patch("aider.coders.architect_coder.create_coder", side_effect=RuntimeError("down")):
+            critique = architect.critique_plan("plan")
+
+        assert critique.startswith("REVIEW SKIPPED")
+        assert "PASSED" not in critique
+
+    @pytest.mark.asyncio
+    async def test_a2a_reply_reaches_requester(self, tmp_path):
+        from aider.a2a.bus import A2AMessageBus
+        from aider.a2a.types import A2AMessage, A2AMessageType
+
+        architect = self._architect(tmp_path)
+        architect.a2a_bus = A2AMessageBus()
+        replies = []
+        architect.a2a_bus.register("requester", replies.append)
+
+        architect._on_system_request(
+            A2AMessage(
+                id="req-1",
+                type=A2AMessageType.REQUEST,
+                sender_id="requester",
+                content={"command": "find_file", "parameters": {"pattern": "*.py"}},
+            )
+        )
+        await asyncio.sleep(0.05)
+
+        assert replies[0].reply_to == "req-1"
+        assert len(replies[0].content.result["found"]) == 10
 
 
 class TestArchitectAgentDelegation:

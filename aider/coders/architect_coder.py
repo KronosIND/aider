@@ -1,6 +1,8 @@
 import asyncio
 import logging
 import os
+import re
+import uuid
 from dataclasses import asdict
 from pathlib import Path
 
@@ -8,24 +10,66 @@ from ..audit.manager import AuditManager
 from ..memory.vector_store import ProjectMemory
 from ..security.policy import PolicyEngine
 from .architect_prompts import ArchitectPrompts
-from .coder_factory import create_coder
+from .coder_factory import create_coder, get_coder_factory
 from .librarian_prompts import LibrarianPrompts
 from .reviewer_prompts import ReviewerPrompts
 from .tool_coder_v2 import ToolEnabledCoderV2
 
 logger = logging.getLogger(__name__)
 
+# Cap on files returned by any single discovery step, to keep context small
+MAX_DISCOVERED_FILES = 10
+
+# Directories never worth searching (hidden directories are skipped as well)
+SKIPPED_DIRS = {"__pycache__", "node_modules", "venv", "build", "dist"}
+
+# Prefix of a critique that could not be performed
+REVIEW_SKIPPED = "REVIEW SKIPPED"
+
+# Request words too generic to identify a file by name
+GENERIC_WORDS = set(
+    "about add all and any change code file files fix for from have into make please should "
+    "that the this update use when where with".split()
+)
+
 
 class ArchitectCoder(ToolEnabledCoderV2):
     edit_format = "architect"
     gpt_prompts = ArchitectPrompts()
     auto_accept_architect = False
-    num_critiques = 0
+    _num_critiques = 0
     max_critiques = 1
     research_done = False
+    coordination_only = False
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(
+        self,
+        main_model=None,
+        io=None,
+        *args,
+        from_coder=None,
+        summarize_from_coder=True,
+        coordination_only=False,
+        **kwargs,
+    ):
+        if from_coder is not None:
+            if main_model is None:
+                main_model = from_coder.main_model
+            if io is None:
+                io = from_coder.io
+            # Carry over files, history and costs, as Coder.create() does
+            if isinstance(getattr(from_coder, "original_kwargs", None), dict):
+                kwargs = get_coder_factory().build_kwargs(
+                    from_coder=from_coder,
+                    edit_format=self.edit_format,
+                    summarize_from_coder=summarize_from_coder,
+                    io=io,
+                    **kwargs,
+                )
+
+        super().__init__(main_model, io, *args, **kwargs)
+        # The librarian, reviewer and editor coders are cloned from these
+        self.original_kwargs = dict(kwargs)
         self.policy_engine = PolicyEngine()
         self.project_memory = ProjectMemory(root_dir=self.root)
         self.audit_manager = AuditManager(root_dir=self.root)
@@ -35,12 +79,21 @@ class ArchitectCoder(ToolEnabledCoderV2):
 
         # Coordination-only mode (Shift+Tab equivalent)
         # When True, architect can only coordinate, not implement directly
-        self.coordination_only = kwargs.get("coordination_only", False)
+        self.coordination_only = coordination_only
 
         # Register self on the A2A bus for autonomous collaboration
         if hasattr(self, "a2a_bus"):
             self.a2a_bus.register("architect", self._on_a2a_message)
             self.a2a_bus.register("system", self._on_system_request)
+
+    @property
+    def num_critiques(self):
+        """Critiques used so far; never exceeds max_critiques."""
+        return self._num_critiques
+
+    @num_critiques.setter
+    def num_critiques(self, value):
+        self._num_critiques = min(value, self.max_critiques)
 
     def _on_a2a_message(self, message):
         """Handle messages from other agents."""
@@ -53,13 +106,21 @@ class ArchitectCoder(ToolEnabledCoderV2):
         Includes retry logic for A2A communication failures.
 
         Args:
-            message: The A2A message to process
+            message: The A2AMessage (or an equivalent dict) to process
             max_retries: Maximum number of retry attempts (default: 3)
             retry_delay: Delay between retries in seconds (default: 1.0)
         """
-        from aider.a2a.types import A2AResponse
+        from aider.a2a.types import A2AMessage, A2AMessageType, A2AResponse
 
-        content = message.content
+        if isinstance(message, dict):
+            envelope = message
+        else:
+            envelope = {
+                "id": message.id,
+                "sender_id": message.sender_id,
+                "content": message.content,
+            }
+        content = envelope.get("content")
         if not isinstance(content, dict):
             return
 
@@ -72,12 +133,21 @@ class ArchitectCoder(ToolEnabledCoderV2):
             # Search filesystem autonomously
             found = []
             for path in Path(self.root).rglob(pattern):
-                if path.is_file():
+                if os.path.isfile(path):
                     found.append(str(path.relative_to(self.root)))
-            result = {"found": found[:10]}  # Limit to 10 for context safety
+                    if len(found) >= MAX_DISCOVERED_FILES:
+                        break
+            result = {"found": found}
 
         if result is not None:
-            response = A2AResponse(success=True, result=result)
+            reply = A2AMessage(
+                id=str(uuid.uuid4()),
+                type=A2AMessageType.RESPONSE,
+                sender_id="system",
+                content=A2AResponse(success=True, result=result),
+                recipient_id=envelope.get("sender_id", "architect"),
+                reply_to=envelope.get("id"),
+            )
             last_error = None
 
             # Retry logic for A2A communication
@@ -90,9 +160,9 @@ class ArchitectCoder(ToolEnabledCoderV2):
 
                 if loop and loop.is_running():
                     try:
-                        asyncio.run_coroutine_threadsafe(
-                            self.a2a_bus.send(message.reply(response, sender_id="system")), loop
-                        )
+                        sending = self.a2a_bus.send(reply)
+                        if asyncio.iscoroutine(sending):
+                            asyncio.run_coroutine_threadsafe(sending, loop)
                         # Success - exit retry loop
                         break
                     except Exception as e:
@@ -143,6 +213,8 @@ class ArchitectCoder(ToolEnabledCoderV2):
         self._trigger_ui_phase("Librarian")
         logger.info("Librarian: Identifying relevant project context...")
 
+        original_request = user_request
+
         # Semantic retrieval from past tasks
         past_context = self.project_memory.get_relevant_past_tasks(user_request)
         if past_context:
@@ -151,50 +223,86 @@ class ArchitectCoder(ToolEnabledCoderV2):
 
         self.audit_manager.trace.user_request = user_request
 
-        # Create a temporary coder with the Librarian persona
-        # Use the @speed tier for efficient discovery
-        librarian_kwargs = dict(
-            main_model=self.main_model.weak_model or self.main_model,
-            io=self.io,
-            from_coder=self,
-            edit_format="tool",  # Librarian needs tool access (now V2)
-            summarize_from_coder=False,
-        )
+        librarian_output = None
+        try:
+            # Create a temporary coder with the Librarian persona
+            # Use the @speed tier for efficient discovery
+            librarian = create_coder(
+                main_model=self.main_model.weak_model or self.main_model,
+                io=self.io,
+                from_coder=self,
+                edit_format="tool",  # Librarian needs tool access (now V2)
+                summarize_from_coder=False,
+            )
+            librarian.gpt_prompts = LibrarianPrompts()
 
-        librarian = create_coder(**librarian_kwargs)
-        librarian.gpt_prompts = LibrarianPrompts()
+            research_msg = (
+                f"Research Task: Find all files related to this request: '{user_request}'"
+            )
 
-        research_msg = f"Research Task: Find all files related to this request: '{user_request}'"
+            # Run the librarian loop (it will use index_search, find, etc.)
+            librarian_output = librarian.run(with_message=research_msg, preproc=False)
+        except Exception as e:
+            logger.warning(f"Librarian model call failed: {e}", exc_info=True)
 
-        # Run the librarian loop (it will use index_search, find, etc.)
-        librarian_output = librarian.run(with_message=research_msg, preproc=False)
+        if librarian_output:
+            paths = self._parse_librarian_paths(librarian_output)
+        else:
+            self.io.tool_warning(
+                "Librarian: No answer from the model, searching file names instead."
+            )
+            paths = self._find_files_by_name(original_request)
 
-        # Extract file paths from the output
-        if "FILES:" in librarian_output:
-            paths_section = librarian_output.split("FILES:")[1].strip()
-            # Split by lines and clean up punctuation/markdown
-            lines = paths_section.splitlines()
-            added_count = 0
-            for line in lines:
-                # Clean up the line: remove markdown bullets, backticks, and trailing punctuation
-                path = line.strip().lstrip("- ").lstrip("* ").strip("`").rstrip(".,:;")
-                if not path:
-                    continue
-
-                # Verify it looks like a path and exists in the root
-                abs_path = self.abs_root_path(path)
-                if os.path.isfile(abs_path):
-                    if abs_path not in self.abs_fnames:
-                        self.add_rel_fname(path)
-                        added_count += 1
-
-            if added_count > 0:
-                self.io.tool_output(
-                    f"Librarian: Added {added_count} relevant files to chat context."
+        added_count = 0
+        for path in paths:
+            # Verify it looks like a path and exists in the root
+            abs_path = self.abs_root_path(path)
+            if not os.path.isfile(abs_path) or abs_path in self.abs_fnames:
+                continue
+            if added_count >= MAX_DISCOVERED_FILES:
+                self.io.tool_warning(
+                    f"Librarian: Limited to {MAX_DISCOVERED_FILES} files, ignoring the rest."
                 )
+                break
+            self.add_rel_fname(path)
+            added_count += 1
+
+        if added_count > 0:
+            self.io.tool_output(f"Librarian: Added {added_count} relevant files to chat context.")
 
         self.research_done = True
         self.audit_manager.log_event("librarian_complete", files=list(self.abs_fnames))
+
+    def _parse_librarian_paths(self, output):
+        """Extract the paths listed after "FILES:" in the Librarian's answer."""
+        if "FILES:" not in output:
+            return []
+
+        paths = []
+        for line in output.split("FILES:")[1].strip().splitlines():
+            # Clean up the line: remove markdown bullets, backticks, and trailing punctuation
+            path = line.strip().lstrip("- ").lstrip("* ").strip("`").rstrip(".,:;")
+            if path:
+                paths.append(path)
+        return paths
+
+    def _find_files_by_name(self, user_request):
+        """Model-free discovery: files whose path contains a word from the request."""
+        words = set(re.findall(r"[a-z0-9_]{3,}", user_request.lower())) - GENERIC_WORDS
+        if not words:
+            return []
+
+        found = []
+        for path in Path(self.root).rglob("*"):
+            rel_path = path.relative_to(self.root)
+            if any(part.startswith(".") or part in SKIPPED_DIRS for part in rel_path.parts):
+                continue
+            name = str(rel_path.with_suffix("")).lower()
+            if any(word in name for word in words) and os.path.isfile(path):
+                found.append(str(rel_path))
+                if len(found) >= MAX_DISCOVERED_FILES:
+                    break
+        return found
 
     def run(self, with_message=None, preproc=True, **kwargs):
         """
@@ -230,27 +338,75 @@ class ArchitectCoder(ToolEnabledCoderV2):
         self._trigger_ui_phase("Reviewer")
         logger.debug("Initiating structural self-critique...")
 
-        # Create a temporary coder with the Reviewer persona
-        reviewer_kwargs = dict(
-            main_model=self.main_model,  # Use the @intel tier
-            io=self.io,
-            from_coder=self,
-            edit_format="ask",  # We just want a response, not a code change
-            summarize_from_coder=False,
-        )
+        cur_messages = self.cur_messages
+        if cur_messages:
+            user_request = cur_messages[0]["content"]
+        else:
+            user_request = getattr(self, "current_task", None) or "(not recorded)"
 
-        reviewer = create_coder(**reviewer_kwargs)
-        reviewer.gpt_prompts = ReviewerPrompts()
+        try:
+            # Create a temporary coder with the Reviewer persona
+            reviewer = create_coder(
+                main_model=self.main_model,  # Use the @intel tier
+                io=self.io,
+                from_coder=self,
+                edit_format="ask",  # We just want a response, not a code change
+                summarize_from_coder=False,
+            )
+            reviewer.gpt_prompts = ReviewerPrompts()
 
-        # The reviewer sees the user request and the architect's plan
-        critique_msg = (
-            "Please review the following plan for the user request: "
-            f"'{self.cur_messages[0]['content']}'\n\n"
-            f"ARCHITECT PLAN:\n{plan}"
-        )
+            # The reviewer sees the user request and the architect's plan
+            critique_msg = (
+                "Please review the following plan for the user request: " f"'{user_request}'\n\n"
+                f"ARCHITECT PLAN:\n{plan}"
+            )
 
-        critique = reviewer.run(with_message=critique_msg)
-        return critique
+            critique = reviewer.run(with_message=critique_msg)
+        except Exception as e:
+            logger.warning(f"Reviewer model call failed: {e}", exc_info=True)
+            return f"{REVIEW_SKIPPED}: reviewer unavailable ({e})"
+
+        return critique or f"{REVIEW_SKIPPED}: the reviewer returned no answer"
+
+    def monitor_background_processes(self):
+        """
+        Warn about background processes that stopped or are logging errors.
+
+        Returns:
+            A prompt describing the first process with errors, or None.
+        """
+        tool_router = getattr(self, "tool_router", None)
+        if tool_router is None or not tool_router.terminal_watcher.processes:
+            return None
+
+        self.io.tool_output("Architect: Monitoring background processes for health...")
+        monitor_prompt = None
+        for name, proc in list(tool_router.terminal_watcher.processes.items()):
+            try:
+                if not proc.is_running():
+                    self.io.tool_warning(
+                        f"Proactive Monitor: Background process '{name}' has stopped!"
+                    )
+                    continue
+
+                # Simple error detection in logs
+                log_text = "\n".join(proc.get_logs(lines=10)).lower()
+                errors = ["error", "exception", "traceback", "failed", "crash"]
+                if any(err in log_text for err in errors):
+                    self.io.tool_warning(
+                        "Proactive Monitor: Detected potential issue in background "
+                        f"process '{name}'!"
+                    )
+                    monitor_prompt = monitor_prompt or (
+                        f"I noticed a potential error in the background process '{name}'. "
+                        f"Here are the recent logs:\n\n```\n{log_text}\n```\n\n"
+                        "Should we investigate or fix this?"
+                    )
+            except Exception as e:
+                # Handle any errors in log retrieval gracefully
+                logger.warning(f"Failed to retrieve logs for process '{name}': {e}")
+
+        return monitor_prompt
 
     def reply_completed(self):
         # This is called after the Tool Loop in ToolEnabledCoderV2.run() finishes
@@ -258,6 +414,8 @@ class ArchitectCoder(ToolEnabledCoderV2):
         content = self.partial_response_content
 
         if not content or not content.strip():
+            # No plan to act on, but still report on background processes
+            self.monitor_background_processes()
             return
 
         # PARITY+: Structural Self-Critique Loop with Circuit Breaker
@@ -274,7 +432,9 @@ class ArchitectCoder(ToolEnabledCoderV2):
 
             critique = self.critique_plan(content)
 
-            if "PASSED" not in critique.upper():
+            if critique.startswith(REVIEW_SKIPPED):
+                self.io.tool_warning(f"Plan was not reviewed. {critique}")
+            elif "PASSED" not in critique.upper():
                 self.io.tool_warning("Review found issues, self-correcting...")
                 correction_prompt = (
                     "Your plan was reviewed and the following issues were found:\n\n"
@@ -410,35 +570,7 @@ class ArchitectCoder(ToolEnabledCoderV2):
         self._trigger_ui_phase("Architect", status="complete")
 
         # PARITY+: Proactive Terminal Monitoring
-        if hasattr(self, "tool_router") and self.tool_router.terminal_watcher.processes:
-            self.io.tool_output("Architect: Monitoring background processes for health...")
-            for name, proc in self.tool_router.terminal_watcher.processes.items():
-                # Check if process is still running before monitoring
-                if not hasattr(proc, "is_running") or not proc.is_running():
-                    self.io.tool_warning(
-                        f"Proactive Monitor: Background process '{name}' has stopped!"
-                    )
-                    continue
-
-                try:
-                    logs = proc.get_logs(lines=10)
-                    # Simple error detection in logs
-                    log_text = "\n".join(logs).lower()
-                    errors = ["error", "exception", "traceback", "failed", "crash"]
-                    if any(err in log_text for err in errors):
-                        self.io.tool_warning(
-                            "Proactive Monitor: Detected potential issue in background "
-                            f"process '{name}'!"
-                        )
-                        # Feed the logs back into context for a potential proactive fix
-                        monitor_prompt = (
-                            f"I noticed a potential error in the background process '{name}'. "
-                            f"Here are the recent logs:\n\n```\n{log_text}\n```\n\n"
-                            "Should we investigate or fix this?"
-                        )
-                        # This triggers a new autonomous thought turn
-                        return self.run(with_message=monitor_prompt)
-                except Exception as e:
-                    # Handle any errors in log retrieval gracefully
-                    logger.warning(f"Failed to retrieve logs for process '{name}': {e}")
-                    continue
+        monitor_prompt = self.monitor_background_processes()
+        if monitor_prompt:
+            # This triggers a new autonomous thought turn
+            return self.run(with_message=monitor_prompt)
