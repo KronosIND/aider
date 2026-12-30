@@ -245,6 +245,28 @@ class BaseCoderControlMixin:
             # Stop live output on exit
             self.io.stop_live_output()
 
+    def _handle_steer(self, message: str, is_steer: bool = False) -> None:
+        """Handle input submitted while the model is generating.
+
+        This is the ``steer_callback`` of ``PromptLiveViewDelegate``. A steer
+        (``is_steer=True``) interrupts the running generation with ``message``.
+        Otherwise, or if nothing is generating, ``message`` is queued as the
+        next turn.
+        """
+        if is_steer:
+            manager = self.io.async_running_prompt_manager
+            if manager and manager.is_generating:
+                try:
+                    loop = asyncio.get_running_loop()
+                except RuntimeError:
+                    loop = None
+                if loop:
+                    # Keep a reference so the task is not garbage collected
+                    self._steer_task = loop.create_task(manager.steer(message))
+                    return
+
+        self.io.queue_input(message)
+
     async def _run_generation_task(self, user_message: str, preproc: bool):
         """Task that runs generation in the background."""
         await self.run_one_async(user_message, preproc)

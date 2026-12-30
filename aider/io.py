@@ -23,6 +23,8 @@ from prompt_toolkit.completion import Completer, Completion, ThreadedCompleter
 from prompt_toolkit.cursor_shapes import ModalCursorShapeConfig
 from prompt_toolkit.enums import EditingMode
 from prompt_toolkit.filters import Condition, is_searching
+from prompt_toolkit.formatted_text import HTML
+from prompt_toolkit.formatted_text.html import html_escape
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.key_binding.vi_state import InputMode
@@ -41,6 +43,7 @@ from rich.text import Text
 
 from aider.async_compat import AsyncLock, get_running_loop
 from aider.async_running_prompt import AsyncRunningPromptManager
+from aider.live_view import context_usage_color, format_token_count
 from aider.mdstream import MarkdownStream
 from aider.ui import DockedPromptSession, PromptMode
 from aider.ui.live_output import LiveOutputManager, LiveRichConsole
@@ -621,7 +624,12 @@ class InputOutput:
             if queued is not None:
                 return queued
 
-            return await self._async_prompt_session.prompt_async()
+            inp = await self._async_prompt_session.prompt_async()
+            return "" if self._show_shortcuts_help(inp) else inp
+
+        queued = self.get_queued_input()
+        if queued is not None:
+            return queued
 
         # Fallback to sync prompt in executor if no async session
         from aider.async_compat import run_in_thread
@@ -636,12 +644,15 @@ class InputOutput:
         )
 
     def _get_bottom_toolbar(self):
-        """Generate the bottom toolbar content based on current status."""
-        from prompt_toolkit.formatted_text import HTML
+        """Generate the two-line status bar from the current status.
 
+        Line 1: mode, model, phase, git branch, cost, agents and hint.
+        Line 2: key hints for the current footer mode and context usage.
+        """
         mode = self.status_data.get("mode", "CHAT").upper()
         model = self.status_data.get("model_name", "unknown")
         phase = self.status_data.get("phase", "Idle")
+        branch = self.status_data.get("git_branch")
         cost = self.status_data.get("cost", 0.0)
         agents = self.status_data.get("agents", 0)
         hint = self.status_data.get("hint", "")
@@ -651,21 +662,53 @@ class InputOutput:
         phase_style = 'fg="#ffff00"' if phase != "Idle" else ""
         cost_style = 'fg="#ff00ff"'
         model_style = 'fg="#00aaff"'
+        branch_style = 'fg="#a371f7"'
 
-        hint_part = f" | Hint: {hint}" if hint else ""
+        branch_part = f"<style {branch_style}>{html_escape(branch)}</style> " if branch else ""
+        hint_part = f" | Hint: {html_escape(hint)}" if hint else ""
 
         # Shorten model name if too long
         if len(model) > 20:
             model = model[:17] + "..."
 
+        footer = html_escape(self._get_footer_hints())
+        tokens_max = self.status_data.get("tokens_max", 0)
+        if tokens_max > 0:
+            pct = self.status_data.get("tokens_pct", 0.0)
+            used = format_token_count(self.status_data.get("tokens_used", 0))
+            footer += (
+                f' | <style fg="{context_usage_color(pct)}">context: {pct:.1f}%'
+                f" ({used}/{format_token_count(tokens_max)})</style>"
+            )
+
         return HTML(
-            f"<style {mode_style}>[{mode}]</style> "
-            f"<style {model_style}>{model}</style> "
-            f"<style {phase_style}>({phase})</style> "
+            f"<style {mode_style}>[{html_escape(mode)}]</style> "
+            f"<style {model_style}>{html_escape(model)}</style> "
+            f"<style {phase_style}>({html_escape(phase)})</style> "
+            f"{branch_part}"
             f"<style {cost_style}>${cost:.3f}</style> "
-            f"A:{agents}"
-            f"{hint_part}"
+            f"Agents: {agents}"
+            f"{hint_part}\n"
+            f"{footer}"
         )
+
+    def _get_footer_hints(self) -> str:
+        """Key hints matching the current footer mode."""
+        footer_mode = self.status_data.get("footer_mode")
+        if footer_mode == "task_running":
+            return "esc: cancel · tab: queue message"
+        if footer_mode == "composer_has_draft":
+            send = "alt+enter" if self.multiline_mode else "enter"
+            return f"{send}: send · ctrl+c: clear"
+        return "?: shortcuts"
+
+    def _show_shortcuts_help(self, inp) -> bool:
+        """If the input is a lone "?", list the prompt shortcuts and report it as handled."""
+        if not inp or inp.strip() != "?":
+            return False
+        self.tool_output(self._get_input_toolbar().strip())
+        self.tool_output("Ctrl-Up/Ctrl-Down history | Ctrl-C cancel | /help for commands")
+        return True
 
     def show_hint(self, event_type: str, data: dict = None):
         """Show a hint in the terminal status bar."""
@@ -718,8 +761,13 @@ class InputOutput:
 
     def on_context_update(self, used: int, total: int):
         """Called when context window usage changes."""
+        self.status_data["tokens_used"] = used
+        self.status_data["tokens_max"] = total
+        self.status_data["tokens_pct"] = used / total * 100 if total > 0 else 0.0
         if self._docked_prompt:
             self._docked_prompt.update_status(context_used=used, context_total=total)
+        if self.prompt_session:
+            self.prompt_session.app.invalidate()
 
     def on_policy_check(self, result: Any):
         """Called when a security policy scan result is available."""
@@ -1238,6 +1286,8 @@ class InputOutput:
                 break
 
         print()
+        if self.prompt_session and self._show_shortcuts_help(inp):
+            return ""
         self.user_input(inp)
         return inp
 
@@ -1745,28 +1795,34 @@ class InputOutput:
     # UI Modernization Methods (for backward compatibility with tests)
     # =============================================================================
 
+    def _input_queue_owner(self):
+        """The prompt session that holds queued input, or None if there is no session."""
+        if self._docked_prompt is not None:
+            return self._docked_prompt
+        return self._async_prompt_session
+
     def has_queued_input(self) -> bool:
         """Check if there's queued input."""
-        if self._docked_prompt is not None:
-            return self._docked_prompt.has_queued_input()
-        if self._async_prompt_session is not None:
-            return self._async_prompt_session.has_queued_input()
-        return False
+        owner = self._input_queue_owner()
+        if owner is not None:
+            return owner.has_queued_input()
+        return bool(self._queued_inputs)
 
     def queue_input(self, message: str):
         """Queue input for later processing."""
-        if self._docked_prompt is not None:
-            self._docked_prompt.queue_input(message)
-        elif self._async_prompt_session is not None:
-            self._async_prompt_session.queue_input(message)
+        owner = self._input_queue_owner()
+        if owner is not None:
+            owner.queue_input(message)
+        else:
+            # No prompt session (plain input): keep it rather than dropping it
+            self._queued_inputs.append(message)
 
     def get_queued_input(self) -> Optional[str]:
         """Get queued input if any."""
-        if self._docked_prompt is not None:
-            return self._docked_prompt.get_queued_input()
-        if self._async_prompt_session is not None:
-            return self._async_prompt_session.get_queued_input()
-        return None
+        owner = self._input_queue_owner()
+        if owner is not None:
+            return owner.get_queued_input()
+        return self._queued_inputs.pop(0) if self._queued_inputs else None
 
     def set_footer_mode(self, mode: str):
         """Set the footer mode."""

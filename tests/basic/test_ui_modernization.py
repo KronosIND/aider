@@ -10,9 +10,10 @@ Covers:
 - Context-aware footer modes
 """
 
+import asyncio
 import time
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 from aider.io import AiderPromptSession, InputOutput, ToastManager
 from aider.live_view import (
@@ -100,6 +101,7 @@ class TestEnhancedStatusBar(unittest.TestCase):
         # Should contain green color code
         text = str(toolbar)
         self.assertIn("50.0%", text)
+        self.assertIn("#00aa00", text)
 
     def test_status_bar_color_coding_yellow(self):
         io = InputOutput(pretty=False, fancy_input=False)
@@ -112,6 +114,7 @@ class TestEnhancedStatusBar(unittest.TestCase):
         toolbar = io._get_bottom_toolbar()
         text = str(toolbar)
         self.assertIn("75.0%", text)
+        self.assertIn("#ffaa00", text)
 
     def test_status_bar_color_coding_red(self):
         io = InputOutput(pretty=False, fancy_input=False)
@@ -124,6 +127,7 @@ class TestEnhancedStatusBar(unittest.TestCase):
         toolbar = io._get_bottom_toolbar()
         text = str(toolbar)
         self.assertIn("95.0%", text)
+        self.assertIn("#ff5555", text)
 
     def test_status_bar_includes_git_branch(self):
         io = InputOutput(pretty=False, fancy_input=False)
@@ -600,6 +604,41 @@ class TestIntegration(unittest.TestCase):
         # This should not raise TypeError
         coder._handle_steer("test message", is_steer=True)
         coder._handle_steer("test message", is_steer=False)
+
+        # With nothing generating, both are kept for the next turn
+        self.assertEqual(io.get_queued_input(), "test message")
+        self.assertEqual(io.get_queued_input(), "test message")
+        self.assertIsNone(io.get_queued_input())
+
+    def test_handle_steer_interrupts_running_generation(self):
+        """A steer during generation goes to the running prompt manager."""
+        from aider.coders.base_coder import Coder
+
+        io = InputOutput(pretty=False, fancy_input=False)
+        manager = MagicMock()
+        manager.is_generating = True
+        manager.steer = AsyncMock()
+        io._async_running_prompt_manager = manager
+        coder = MagicMock()
+        coder.io = io
+
+        async def steer():
+            Coder._handle_steer(coder, "change course", is_steer=True)
+            await coder._steer_task
+
+        asyncio.run(steer())
+
+        manager.steer.assert_awaited_once_with("change course")
+        self.assertFalse(io.has_queued_input())
+
+    def test_shortcuts_hint_is_backed_by_question_mark(self):
+        """The "?" advertised in the footer lists the shortcuts."""
+        io = InputOutput(pretty=False, fancy_input=False)
+        io.tool_output = MagicMock()
+
+        self.assertFalse(io._show_shortcuts_help("what is this?"))
+        self.assertTrue(io._show_shortcuts_help("?"))
+        self.assertTrue(io.tool_output.called)
 
 
 if __name__ == "__main__":

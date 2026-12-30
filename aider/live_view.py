@@ -16,6 +16,24 @@ from rich.spinner import Spinner
 from rich.text import Text
 
 
+def format_token_count(n: int) -> str:
+    """Format a token count compactly: 950, 12.3k, 1.5m."""
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.1f}m"
+    if n >= 1_000:
+        return f"{n / 1_000:.1f}k"
+    return str(n)
+
+
+def context_usage_color(pct: float) -> str:
+    """Colour for a context usage percentage: green, yellow from 70, red from 90."""
+    if pct < 70:
+        return "#00aa00"
+    if pct < 90:
+        return "#ffaa00"
+    return "#ff5555"
+
+
 class _ContentBlock:
     """
     Streaming text content block (assistant response or thinking).
@@ -147,24 +165,10 @@ class _StatusBlock:
         parts = []
 
         if tokens_max > 0:
-            # Color based on usage
-            if tokens_pct < 70:
-                color = "#00aa00"
-            elif tokens_pct < 90:
-                color = "#ffaa00"
-            else:
-                color = "#ff5555"
-
-            def fmt_tok(n):
-                if n >= 1_000_000:
-                    return f"{n / 1_000_000:.1f}m"
-                elif n >= 1_000:
-                    return f"{n / 1_000:.1f}k"
-                return str(n)
-
+            color = context_usage_color(tokens_pct)
             parts.append(
                 f"[{color}]context: {tokens_pct:.1f}%"
-                f" ({fmt_tok(tokens_used)}/{fmt_tok(tokens_max)})[/{color}]"
+                f" ({format_token_count(tokens_used)}/{format_token_count(tokens_max)})[/{color}]"
             )
 
         parts.append(f"[green]${cost:.2f}[/green]")
