@@ -12,14 +12,17 @@ from aider.report import report_uncaught_exceptions
 def __getattr__(name):
     if name == "InputOutput":
         from aider.io import InputOutput
+
         return InputOutput
     if name == "Analytics":
         from aider.analytics import Analytics
+
         return Analytics
     if name == "check_version":
         from aider.versioncheck import check_version
+
         return check_version
-        
+
     # Backward compatibility: functions moved to bootstrap.launch
     if name in (
         "check_gitignore",
@@ -36,7 +39,7 @@ def __getattr__(name):
         import aider.bootstrap.launch as launch
         import aider.bootstrap.runtime as runtime
         import aider.bootstrap.session as session
-        
+
         # Map name to module
         if hasattr(launch, name):
             return getattr(launch, name)
@@ -44,9 +47,10 @@ def __getattr__(name):
             return getattr(runtime, name)
         if hasattr(session, name):
             return getattr(session, name)
-            
+
     if name == "importlib_resources":
         import importlib.resources as importlib_resources
+
         return importlib_resources
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
@@ -54,10 +58,10 @@ def __getattr__(name):
 def main(argv=None, input=None, output=None, force_git_root=None, return_coder=False):
     """Main entrypoint - delegates to async implementation for docked prompt support."""
     report_uncaught_exceptions()
-    
+
     # Import here to avoid circular imports
     from aider.main_async import run_async_main
-    
+
     # Run the async main which uses the new docked prompt UI
     return run_async_main(
         argv=argv,

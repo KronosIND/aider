@@ -486,12 +486,10 @@ class TestCoder(unittest.TestCase):
             coder.check_for_file_mentions("Please check file1.txt and file2.py")
 
             # Check if coder.abs_fnames contains both files
-            expected_files = set(
-                [
-                    str(Path(coder.root) / fname1),
-                    str(Path(coder.root) / fname2),
-                ]
-            )
+            expected_files = set([
+                str(Path(coder.root) / fname1),
+                str(Path(coder.root) / fname2),
+            ])
 
             self.assertEqual(coder.abs_fnames, expected_files)
 

@@ -1,4 +1,5 @@
 """A2A (Agent-to-Agent) protocol types."""
+
 import time
 from dataclasses import dataclass, field
 from enum import Enum

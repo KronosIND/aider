@@ -22,13 +22,25 @@ def test_imports():
     print("✓ Core Aider modules")
 
     # Hooks
-    from aider.hooks import HooksManager, create_hooks_manager, get_hooks_manager  # noqa: F401
+    from aider.hooks import (  # noqa: F401
+        HooksManager,
+        create_hooks_manager,
+        get_hooks_manager,
+    )
 
     print("✓ Hooks system")
 
     # Agents
-    from aider.agents import AgentExecutor, AgentRegistry, AgentStatus, SubAgent  # noqa: F401
-    from aider.agents.gateway import configure_gateway, create_gateway_model_name  # noqa: F401
+    from aider.agents import (  # noqa: F401
+        AgentExecutor,
+        AgentRegistry,
+        AgentStatus,
+        SubAgent,
+    )
+    from aider.agents.gateway import (  # noqa: F401
+        configure_gateway,
+        create_gateway_model_name,
+    )
 
     print("✓ Agents system")
 

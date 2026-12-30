@@ -263,15 +263,13 @@ async def test_timeout_prevents_resource_exhaustion():
 async def test_yaml_python_handler_disabled_by_default():
     """Unsafe YAML python handlers require explicit opt-in."""
     loader = YAMLSkillLoader()
-    skill_class = loader._create_skill_class(
-        {
-            "name": "yaml-python",
-            "handler": {
-                "type": "python",
-                "code": "result = SkillResult(success=True, output='unsafe')",
-            },
-        }
-    )
+    skill_class = loader._create_skill_class({
+        "name": "yaml-python",
+        "handler": {
+            "type": "python",
+            "code": "result = SkillResult(success=True, output='unsafe')",
+        },
+    })
     skill = skill_class(SkillContext())
 
     result = await skill.execute()

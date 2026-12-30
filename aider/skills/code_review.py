@@ -63,14 +63,12 @@ class CodeReviewSkill(Skill, AgentSkillMixin):
         tasks = []
         for i, filepath in enumerate(files):
             prompt = self._create_review_prompt(filepath, focus)
-            tasks.append(
-                {
-                    "name": f"review_{i}",
-                    "prompt": prompt,
-                    "model": model,
-                    "files": [filepath],
-                }
-            )
+            tasks.append({
+                "name": f"review_{i}",
+                "prompt": prompt,
+                "model": model,
+                "files": [filepath],
+            })
 
         # Spawn agents
         start_time = time.monotonic()

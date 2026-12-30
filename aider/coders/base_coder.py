@@ -18,12 +18,10 @@ from aider.analytics import Analytics
 from aider.commands import Commands
 from aider.exceptions import LiteLLMExceptions
 from aider.history import ChatSummary
+from aider.hooks import get_hooks_manager
 from aider.io import InputOutput
 from aider.linter import Linter
-from aider.hooks import get_hooks_manager
-from aider.reasoning_tags import (
-    REASONING_TAG,
-)
+from aider.reasoning_tags import REASONING_TAG
 from aider.repo import ANY_GIT_ERROR, GitRepo
 from aider.repomap import RepoMap
 from aider.session_runtime import SessionRuntime
@@ -203,7 +201,8 @@ class Coder(
         This is a thin wrapper around CoderFactory for backward compatibility.
         New code should use get_coder_factory().create() or create_coder() directly.
         """
-        from .coder_factory import UnknownEditFormat as FactoryUnknownEditFormat, get_coder_factory
+        from .coder_factory import UnknownEditFormat as FactoryUnknownEditFormat
+        from .coder_factory import get_coder_factory
 
         factory = get_coder_factory()
         try:
@@ -213,7 +212,7 @@ class Coder(
                 io=io,
                 from_coder=from_coder,
                 summarize_from_coder=summarize_from_coder,
-                **kwargs
+                **kwargs,
             )
         except FactoryUnknownEditFormat as err:
             raise UnknownEditFormat(err.edit_format, err.valid_formats) from err
@@ -314,11 +313,14 @@ class Coder(
 
         if self.io.multiline_mode:
             lines.append("Multiline mode: Enabled. Enter inserts newline, Alt-Enter submits text")
-        
+
         # Show helpful hint for new users (only when no files added yet)
         if not self.abs_fnames and not self.done_messages:
             lines.append("")
-            lines.append("Tip: Use /add <file> to add files, /help <command> for details, or just type to chat")
+            lines.append(
+                "Tip: Use /add <file> to add files, /help <command> for details, or just type to"
+                " chat"
+            )
 
         return lines
 
@@ -711,6 +713,7 @@ class Coder(
         # Lazy-initialize the wrapper
         if self._semantic_indexer_wrapper is None:
             from aider.indexers.semantic_service import RuntimeBoundSemanticIndexer
+
             self._semantic_indexer_wrapper = RuntimeBoundSemanticIndexer(self)
 
         return self._semantic_indexer_wrapper.get_indexer(start_background=start_background)
@@ -723,6 +726,7 @@ class Coder(
         to the runtime-owned SemanticIndexService when available.
         """
         from aider.indexers.semantic_service import RuntimeBoundSemanticIndexer
+
         return RuntimeBoundSemanticIndexer(self)
 
     def _ensure_background_semantic_index(self):

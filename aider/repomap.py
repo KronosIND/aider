@@ -541,7 +541,7 @@ class RepoMap:
             for _src, dst, data in G.out_edges(src, data=True):
                 data["rank"] = src_rank * data["weight"] / total_weight
                 ident = data["ident"]
-                ranked_definitions[(dst, ident)] += data["rank"]
+                ranked_definitions[dst, ident] += data["rank"]
 
         ranked_tags = []
         ranked_definitions = sorted(

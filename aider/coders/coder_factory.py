@@ -1,13 +1,13 @@
 """
 Coder Factory - centralized creation logic for Coder instances.
 
-This module contains the factory pattern implementation that reduces the 
+This module contains the factory pattern implementation that reduces the
 responsibility of Coder.create() by delegating creation logic to a factory.
 This improves separation of concerns and makes the creation process more testable.
 """
 
 import logging
-from typing import Optional, Dict, Any, List
+from typing import Any, Dict, List, Optional
 
 from aider import models
 from aider.io import InputOutput
@@ -17,13 +17,14 @@ logger = logging.getLogger(__name__)
 
 class CoderCreationError(Exception):
     """Raised when coder creation fails."""
+
     pass
 
 
 class CoderFactoryImpl:
     """
     Factory for creating Coder instances with proper dependency resolution.
-    
+
     This factory handles the complex initialization logic that was previously
     embedded directly in Coder.create(), improving separation of concerns.
     """
@@ -35,9 +36,9 @@ class CoderFactoryImpl:
         """Lazy load coder classes to avoid circular imports."""
         if self._coder_classes is None:
             import aider.coders as coders
+
             self._coder_classes = [
-                c for c in coders.__all__
-                if hasattr(c, "edit_format") and c.edit_format is not None
+                c for c in coders.__all__ if hasattr(c, "edit_format") and c.edit_format is not None
             ]
         return self._coder_classes
 
@@ -115,9 +116,7 @@ class CoderFactoryImpl:
         try:
             return from_coder.summarizer.summarize_all(done_messages)
         except ValueError:
-            io.tool_warning(
-                "Chat history summarization failed, continuing with full history"
-            )
+            io.tool_warning("Chat history summarization failed, continuing with full history")
             return done_messages
 
     def build_kwargs(
@@ -126,7 +125,7 @@ class CoderFactoryImpl:
         edit_format: str = None,
         summarize_from_coder: bool = True,
         io: InputOutput = None,
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Build the final kwargs for Coder initialization.
@@ -166,22 +165,20 @@ class CoderFactoryImpl:
             file_watcher=from_coder.file_watcher,
             system_prompt_override=from_coder.system_prompt_override,
             # Token caching statistics
-            total_cache_hit_tokens=getattr(from_coder, 'total_cache_hit_tokens', 0),
-            total_cache_write_tokens=getattr(from_coder, 'total_cache_write_tokens', 0),
-            total_uncached_input_tokens=getattr(from_coder, 'total_uncached_input_tokens', 0),
+            total_cache_hit_tokens=getattr(from_coder, "total_cache_hit_tokens", 0),
+            total_cache_write_tokens=getattr(from_coder, "total_cache_write_tokens", 0),
+            total_uncached_input_tokens=getattr(from_coder, "total_uncached_input_tokens", 0),
         )
 
     def find_coder_class(self, edit_format: str):
         """Find the appropriate coder class for the given edit format."""
         import aider.coders as coders
-        
+
         for coder_class in coders.__all__:
             if hasattr(coder_class, "edit_format") and coder_class.edit_format == edit_format:
                 return coder_class
 
-        valid_formats = [
-            str(c.edit_format) for c in self._get_coder_classes()
-        ]
+        valid_formats = [str(c.edit_format) for c in self._get_coder_classes()]
         raise UnknownEditFormat(edit_format, valid_formats)
 
     def create(
@@ -191,7 +188,7 @@ class CoderFactoryImpl:
         io=None,
         from_coder=None,
         summarize_from_coder=True,
-        **kwargs
+        **kwargs,
     ):
         """
         Create a Coder instance with proper dependency resolution.
@@ -205,7 +202,7 @@ class CoderFactoryImpl:
             edit_format=resolved_format,
             summarize_from_coder=summarize_from_coder,
             io=resolved_io,
-            **kwargs
+            **kwargs,
         )
 
         coder_class = self.find_coder_class(resolved_format)
@@ -242,12 +239,7 @@ def get_coder_factory():
 
 
 def create_coder(
-    main_model=None,
-    edit_format=None,
-    io=None,
-    from_coder=None,
-    summarize_from_coder=True,
-    **kwargs
+    main_model=None, edit_format=None, io=None, from_coder=None, summarize_from_coder=True, **kwargs
 ):
     """
     Convenience function to create a Coder using the global factory.
@@ -259,5 +251,5 @@ def create_coder(
         io=io,
         from_coder=from_coder,
         summarize_from_coder=summarize_from_coder,
-        **kwargs
+        **kwargs,
     )

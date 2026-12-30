@@ -120,10 +120,9 @@ Consistency issues: {len(consistency_issues)}
         """Analyze files to understand structure."""
         tasks = []
         for i, filepath in enumerate(files):
-            tasks.append(
-                {
-                    "name": f"analyze_{i}",
-                    "prompt": f"""Analyze the file '{filepath}' and provide:
+            tasks.append({
+                "name": f"analyze_{i}",
+                "prompt": f"""Analyze the file '{filepath}' and provide:
 1. Main classes and functions
 2. Dependencies on other files
 3. Public APIs
@@ -131,10 +130,9 @@ Consistency issues: {len(consistency_issues)}
 
 Keep the analysis concise but comprehensive.
 """,
-                    "model": model,
-                    "files": [filepath],
-                }
-            )
+                "model": model,
+                "files": [filepath],
+            })
 
         await self.spawn_agents(tasks)
         results = await self.wait_for_all()
@@ -175,13 +173,11 @@ Provide a detailed refactoring plan including:
 4. Potential risks
 """
 
-            plans.append(
-                {
-                    "file": filepath,
-                    "prompt": prompt,
-                    "model": model,
-                }
-            )
+            plans.append({
+                "file": filepath,
+                "prompt": prompt,
+                "model": model,
+            })
 
         return plans
 
@@ -191,14 +187,12 @@ Provide a detailed refactoring plan including:
         """Execute the refactoring plans."""
         tasks = []
         for i, plan in enumerate(plans):
-            tasks.append(
-                {
-                    "name": f"refactor_{i}",
-                    "prompt": plan["prompt"],
-                    "model": model or plan.get("model"),
-                    "files": [plan["file"]],
-                }
-            )
+            tasks.append({
+                "name": f"refactor_{i}",
+                "prompt": plan["prompt"],
+                "model": model or plan.get("model"),
+                "files": [plan["file"]],
+            })
 
         await self.spawn_agents(tasks)
         results = await self.wait_for_all()

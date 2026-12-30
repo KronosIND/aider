@@ -1,7 +1,7 @@
 """
 Lightweight Language Server Protocol (LSP) Client for Aider.
 
-This module provides an enterprise-grade, asynchronous LSP client that can 
+This module provides an enterprise-grade, asynchronous LSP client that can
 interact with any standard language server (e.g., pyright, gopls, rust-analyzer).
 It enables true semantic understanding of the codebase.
 """
@@ -11,9 +11,10 @@ import json
 import logging
 import os
 import subprocess
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
+
 
 class LSPClient:
     """
@@ -36,11 +37,11 @@ class LSPClient:
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
-                cwd=self.root_dir
+                cwd=self.root_dir,
             )
             # Start background reader
             asyncio.create_task(self._read_loop())
-            
+
             # Initialize
             await self.initialize()
             return True
@@ -61,14 +62,14 @@ class LSPClient:
                 line = await self.process.stdout.readline()
                 if not line:
                     break
-                
+
                 if line.startswith(b"Content-Length:"):
                     length = int(line.split(b":")[1].strip())
-                    await self.process.stdout.readline() # Skip empty line
-                    
+                    await self.process.stdout.readline()  # Skip empty line
+
                     data = await self.process.stdout.readexactly(length)
                     message = json.loads(data.decode("utf-8"))
-                    
+
                     msg_id = message.get("id")
                     if msg_id is not None and msg_id in self._responses:
                         self._responses[msg_id].set_result(message)
@@ -80,29 +81,24 @@ class LSPClient:
         """Send a JSON-RPC request to the server."""
         self._id_counter += 1
         msg_id = self._id_counter
-        
-        request = {
-            "jsonrpc": "2.0",
-            "id": msg_id,
-            "method": method,
-            "params": params
-        }
-        
+
+        request = {"jsonrpc": "2.0", "id": msg_id, "method": method, "params": params}
+
         body = json.dumps(request).encode("utf-8")
         header = f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
-        
+
         future = asyncio.Future()
         self._responses[msg_id] = future
-        
+
         self.process.stdin.write(header + body)
         await self.process.stdin.drain()
-        
+
         response = await future
         del self._responses[msg_id]
-        
+
         if "error" in response:
             raise RuntimeError(f"LSP Error: {response['error']}")
-            
+
         return response.get("result")
 
     async def initialize(self):
@@ -111,7 +107,7 @@ class LSPClient:
             "processId": os.getpid(),
             "rootUri": f"file://{self.root_dir}",
             "capabilities": {},
-            "initializationOptions": {}
+            "initializationOptions": {},
         }
         self._capabilities = await self._send_request("initialize", params)
         await self._send_request("initialized", {})
@@ -121,7 +117,7 @@ class LSPClient:
         abs_path = os.path.abspath(file_path)
         params = {
             "textDocument": {"uri": f"file://{abs_path}"},
-            "position": {"line": line, "character": column}
+            "position": {"line": line, "character": column},
         }
         return await self._send_request("textDocument/definition", params)
 
@@ -131,13 +127,14 @@ class LSPClient:
         params = {
             "textDocument": {"uri": f"file://{abs_path}"},
             "position": {"line": line, "character": column},
-            "context": {"includeDeclaration": True}
+            "context": {"includeDeclaration": True},
         }
         return await self._send_request("textDocument/references", params)
 
+
 class PythonLSPClient(LSPClient):
     """Specialized LSP client for Python using pyright or jedi."""
-    
+
     @classmethod
     def find_server(cls) -> Optional[List[str]]:
         """Find an available Python LSP server on the system."""

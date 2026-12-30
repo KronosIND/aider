@@ -1,8 +1,7 @@
 import json
 from pathlib import Path
 
-from aider.models import Model
-from aider.models import ModelInfoManager
+from aider.models import Model, ModelInfoManager
 from aider.openclaw_metadata import OpenClawModelManager
 
 

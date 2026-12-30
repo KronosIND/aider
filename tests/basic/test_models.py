@@ -561,24 +561,15 @@ class TestModels(unittest.TestCase):
 
         # Test @speed tier
         model = Model("@speed")
-        self.assertTrue(
-            model._use_openclaw_model(),
-            "@speed should route through OpenClaw"
-        )
+        self.assertTrue(model._use_openclaw_model(), "@speed should route through OpenClaw")
 
         # Test @intel tier
         model = Model("@intel")
-        self.assertTrue(
-            model._use_openclaw_model(),
-            "@intel should route through OpenClaw"
-        )
+        self.assertTrue(model._use_openclaw_model(), "@intel should route through OpenClaw")
 
         # Test @uncen tier
         model = Model("@uncen")
-        self.assertTrue(
-            model._use_openclaw_model(),
-            "@uncen should route through OpenClaw"
-        )
+        self.assertTrue(model._use_openclaw_model(), "@uncen should route through OpenClaw")
 
     def test_use_openclaw_model_with_explicit_names(self):
         """Test explicit openclaw names still work."""

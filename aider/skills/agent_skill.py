@@ -223,26 +223,22 @@ class AgentSkillMixin:
             results = []
             for agent in agents:
                 if agent.result:
-                    results.append(
-                        {
-                            "id": agent.id,
-                            "name": agent.name,
-                            "success": agent.result.success,
-                            "output": agent.result.output,
-                            "error": agent.result.error,
-                            "files_modified": agent.result.files_modified,
-                            "execution_time": agent.execution_time,
-                        }
-                    )
+                    results.append({
+                        "id": agent.id,
+                        "name": agent.name,
+                        "success": agent.result.success,
+                        "output": agent.result.output,
+                        "error": agent.result.error,
+                        "files_modified": agent.result.files_modified,
+                        "execution_time": agent.execution_time,
+                    })
                 else:
-                    results.append(
-                        {
-                            "id": agent.id,
-                            "name": agent.name,
-                            "success": False,
-                            "error": agent.error or "No result",
-                        }
-                    )
+                    results.append({
+                        "id": agent.id,
+                        "name": agent.name,
+                        "success": False,
+                        "error": agent.error or "No result",
+                    })
 
             return results
         except TimeoutError:
@@ -336,13 +332,11 @@ class MapReduceSkill(AgentSkillMixin):
         tasks = []
         for i, item in enumerate(items):
             prompt = map_prompt_template.format(item=item)
-            tasks.append(
-                {
-                    "name": f"map_{i}",
-                    "prompt": prompt,
-                    "model": model,
-                }
-            )
+            tasks.append({
+                "name": f"map_{i}",
+                "prompt": prompt,
+                "model": model,
+            })
 
         await self.spawn_agents(tasks)
 

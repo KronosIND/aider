@@ -340,16 +340,14 @@ class AgentExecutor:
 
                 persona_prompt = ReviewerPrompts().main_system
 
-        sub_coder.cur_messages.append(
-            {
-                "role": "system",
-                "content": (
-                    f"{persona_prompt}\n\nTask: {agent.task}\n\n"
-                    "Complete this task and return your results. "
-                    "Be concise and focus only on the assigned task."
-                ),
-            }
-        )
+        sub_coder.cur_messages.append({
+            "role": "system",
+            "content": (
+                f"{persona_prompt}\n\nTask: {agent.task}\n\n"
+                "Complete this task and return your results. "
+                "Be concise and focus only on the assigned task."
+            ),
+        })
 
         return sub_coder
 

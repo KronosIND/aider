@@ -333,15 +333,13 @@ class OpenClawModel:
         if "output" in data:
             # Simple text output
             return {
-                "choices": [
-                    {
-                        "message": {
-                            "role": "assistant",
-                            "content": data["output"],
-                        },
-                        "finish_reason": "stop",
-                    }
-                ],
+                "choices": [{
+                    "message": {
+                        "role": "assistant",
+                        "content": data["output"],
+                    },
+                    "finish_reason": "stop",
+                }],
                 "usage": data.get("usage", {}),
             }
         elif "messages" in data:
@@ -350,12 +348,10 @@ class OpenClawModel:
             if messages:
                 last_msg = messages[-1]
                 return {
-                    "choices": [
-                        {
-                            "message": last_msg,
-                            "finish_reason": "stop",
-                        }
-                    ],
+                    "choices": [{
+                        "message": last_msg,
+                        "finish_reason": "stop",
+                    }],
                     "usage": data.get("usage", {}),
                 }
 

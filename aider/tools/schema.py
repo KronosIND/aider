@@ -544,16 +544,14 @@ class ToolSchemaGenerator:
         # Add MCP tools if available
         if coder and hasattr(coder, "tool_router") and hasattr(coder.tool_router, "mcp_manager"):
             for mcp_tool in coder.tool_router.mcp_manager.get_all_tools():
-                schemas.append(
-                    {
-                        "type": "function",
-                        "function": {
-                            "name": mcp_tool.name,
-                            "description": mcp_tool.description,
-                            "parameters": mcp_tool.input_schema,
-                        },
-                    }
-                )
+                schemas.append({
+                    "type": "function",
+                    "function": {
+                        "name": mcp_tool.name,
+                        "description": mcp_tool.description,
+                        "parameters": mcp_tool.input_schema,
+                    },
+                })
 
         return schemas
 

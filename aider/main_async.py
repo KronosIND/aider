@@ -24,10 +24,15 @@ async def async_main(
 ):
     """
     Async main entry point for Aider.
-    
+
     This is the async version that enables true background generation
     with persistent prompt (Option B).
     """
+    import webbrowser
+    from pathlib import Path
+
+    import git
+
     from aider import urls, utils
     from aider.bootstrap.git_handler import handle_git_root_recursion
     from aider.bootstrap.gui import launch_gui
@@ -44,13 +49,11 @@ async def async_main(
         guessed_wrong_repo,
         is_first_run_of_new_version,
         make_new_repo,
+        parse_args,
         prepare_main_model,
         prepare_repo_and_runtime,
         should_preload_imports,
-        parse_args,
     )
-    import git
-    from pathlib import Path
     from aider.bootstrap.runtime import (
         attach_runtime_services,
         dispatch_session_mode,
@@ -74,12 +77,15 @@ async def async_main(
         handle_update_flows,
         setup_git,
     )
+    from aider.io import InputOutput
     from aider.llm import litellm  # noqa: F401; properly init litellm on launch
     from aider.report import report_uncaught_exceptions
-    from aider.versioncheck import check_version, install_from_main_branch, install_upgrade
-    from aider.io import InputOutput
-    import webbrowser
-    
+    from aider.versioncheck import (
+        check_version,
+        install_from_main_branch,
+        install_upgrade,
+    )
+
     report_uncaught_exceptions()
 
     if argv is None:
@@ -118,7 +124,9 @@ async def async_main(
 
     # Handle update flows
     update_result = handle_update_flows(
-        args, io, analytics,
+        args,
+        io,
+        analytics,
         check_version_fn=check_version,
         install_from_main_branch_fn=install_from_main_branch,
         install_upgrade_fn=install_upgrade,
@@ -127,14 +135,18 @@ async def async_main(
         return update_result
 
     # Handle GUI flow
-    gui_result = handle_gui_flow(args, io, analytics, return_coder=return_coder, launch_gui_fn=launch_gui)
+    gui_result = handle_gui_flow(
+        args, io, analytics, return_coder=return_coder, launch_gui_fn=launch_gui
+    )
     if gui_result is not False:
         return gui_result
 
     hooks_manager = handle_hooks_setup(args, io)
 
     # Resolve file arguments
-    fnames, read_only_fnames, git_dname, file_arg_error = resolve_file_arguments(args, io=io, git_root=git_root)
+    fnames, read_only_fnames, git_dname, file_arg_error = resolve_file_arguments(
+        args, io=io, git_root=git_root
+    )
     if file_arg_error is not None:
         analytics.event("exit", reason="Invalid directory input")
         return file_arg_error
@@ -150,7 +162,7 @@ async def async_main(
         if not git_root and fnames and args.yes_always:
             git_root = str(Path(fnames[0]).parent)
             make_new_repo(git_root, io)
-        
+
         if git_root:
             git_root = setup_git(git_root, io)
 
@@ -186,8 +198,13 @@ async def async_main(
 
     # Prepare repo and runtime
     handled, result, repo, runtime = prepare_repo_and_runtime(
-        args=args, io=io, analytics=analytics, hooks_manager=hooks_manager,
-        main_model=main_model, fnames=fnames, git_dname=git_dname or git_root
+        args=args,
+        io=io,
+        analytics=analytics,
+        hooks_manager=hooks_manager,
+        main_model=main_model,
+        fnames=fnames,
+        git_dname=git_dname or git_root,
     )
     if handled:
         return result
@@ -198,10 +215,18 @@ async def async_main(
 
     # Create coder - this now uses async internally
     coder = create_coder(
-        args=args, io=io, analytics=analytics, main_model=main_model,
-        repo=repo, fnames=fnames, read_only_fnames=read_only_fnames,
-        lint_cmds=lint_cmds, commands=commands, summarizer=summarizer,
-        runtime=runtime, background_semantic_index=False,  # Disabled for async
+        args=args,
+        io=io,
+        analytics=analytics,
+        main_model=main_model,
+        repo=repo,
+        fnames=fnames,
+        read_only_fnames=read_only_fnames,
+        lint_cmds=lint_cmds,
+        commands=commands,
+        summarizer=summarizer,
+        runtime=runtime,
+        background_semantic_index=False,  # Disabled for async
     )
     if isinstance(coder, int):
         return coder
@@ -229,10 +254,18 @@ async def async_main(
     attach_runtime_services(args, coder, analytics, git_root, hooks_manager)
 
     handled, result = handle_pre_run_actions(
-        args=args, io=io, coder=coder, commands=commands, analytics=analytics,
-        main_model=main_model, git_root=git_root, is_first_run=is_first_run,
-        urls_module=urls, webbrowser_module=webbrowser, utils_module=utils,
-        fnames=fnames
+        args=args,
+        io=io,
+        coder=coder,
+        commands=commands,
+        analytics=analytics,
+        main_model=main_model,
+        git_root=git_root,
+        is_first_run=is_first_run,
+        urls_module=urls,
+        webbrowser_module=webbrowser,
+        utils_module=utils,
+        fnames=fnames,
     )
     if handled:
         return result

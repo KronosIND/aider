@@ -92,13 +92,11 @@ class AiderMCPServer:
                     "jsonrpc": "2.0",
                     "id": rid,
                     "result": {
-                        "contents": [
-                            {
-                                "uri": uri,
-                                "mimeType": "application/json",
-                                "text": self._read_resource(uri),
-                            }
-                        ]
+                        "contents": [{
+                            "uri": uri,
+                            "mimeType": "application/json",
+                            "text": self._read_resource(uri),
+                        }]
                     },
                 }
             except Exception as e:

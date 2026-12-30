@@ -50,14 +50,10 @@ class TestChatSummary(TestCase):
         summary = self.chat_summary.summarize_all(messages)
         self.assertEqual(
             summary,
-            [
-                {
-                    "role": "user",
-                    "content": (
-                        "I spoke to you previously about a number of things.\nThis is a summary"
-                    ),
-                }
-            ],
+            [{
+                "role": "user",
+                "content": "I spoke to you previously about a number of things.\nThis is a summary",
+            }],
         )
 
     def test_summarize(self):
@@ -109,12 +105,10 @@ class TestChatSummary(TestCase):
         # Check that we got a summary from the second model
         self.assertEqual(
             summary,
-            [
-                {
-                    "role": "user",
-                    "content": (
-                        "I spoke to you previously about a number of things.\nSummary from Model 2"
-                    ),
-                }
-            ],
+            [{
+                "role": "user",
+                "content": (
+                    "I spoke to you previously about a number of things.\nSummary from Model 2"
+                ),
+            }],
         )

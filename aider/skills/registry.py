@@ -171,16 +171,14 @@ class SkillRegistry:
                     if descriptor.supports_agents != supports_agents:
                         continue
 
-                skills.append(
-                    {
-                        "name": name,
-                        "description": descriptor.description,
-                        "version": descriptor.version,
-                        "supports_agents": descriptor.supports_agents,
-                        "max_agents": descriptor.max_agents,
-                        "source": descriptor.source,
-                    }
-                )
+                skills.append({
+                    "name": name,
+                    "description": descriptor.description,
+                    "version": descriptor.version,
+                    "supports_agents": descriptor.supports_agents,
+                    "max_agents": descriptor.max_agents,
+                    "source": descriptor.source,
+                })
 
             return sorted(skills, key=lambda s: s["name"])
 
@@ -201,14 +199,12 @@ class SkillRegistry:
         with self._lock:
             for name, descriptor in self._skills.items():
                 if query in name.lower() or query in descriptor.description.lower():
-                    results.append(
-                        {
-                            "name": name,
-                            "description": descriptor.description,
-                            "supports_agents": descriptor.supports_agents,
-                            "source": descriptor.source,
-                        }
-                    )
+                    results.append({
+                        "name": name,
+                        "description": descriptor.description,
+                        "supports_agents": descriptor.supports_agents,
+                        "source": descriptor.source,
+                    })
 
         return results
 

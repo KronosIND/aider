@@ -65,14 +65,12 @@ class DocumentationSkill(Skill, AgentSkillMixin):
         tasks = []
         for i, filepath in enumerate(files):
             prompt = self._create_doc_prompt(filepath, doc_format)
-            tasks.append(
-                {
-                    "name": f"doc_{i}",
-                    "prompt": prompt,
-                    "model": model,
-                    "files": [filepath],
-                }
-            )
+            tasks.append({
+                "name": f"doc_{i}",
+                "prompt": prompt,
+                "model": model,
+                "files": [filepath],
+            })
 
         # Spawn agents
         start_time = time.monotonic()

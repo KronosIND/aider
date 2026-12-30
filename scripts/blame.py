@@ -114,23 +114,19 @@ def process_all_tags_since(start_tag):
         all_file_counts, grand_total, total_lines, aider_total, aider_percentage, end_date = blame(
             start_tag, end_tag
         )
-        results.append(
-            {
-                "start_tag": start_tag,
-                "end_tag": end_tag,
-                "end_date": end_date.strftime("%Y-%m-%d"),
-                "file_counts": all_file_counts,
-                "grand_total": {
-                    author: count
-                    for author, count in sorted(
-                        grand_total.items(), key=itemgetter(1), reverse=True
-                    )
-                },
-                "total_lines": total_lines,
-                "aider_total": aider_total,
-                "aider_percentage": round(aider_percentage, 2),
-            }
-        )
+        results.append({
+            "start_tag": start_tag,
+            "end_tag": end_tag,
+            "end_date": end_date.strftime("%Y-%m-%d"),
+            "file_counts": all_file_counts,
+            "grand_total": {
+                author: count
+                for author, count in sorted(grand_total.items(), key=itemgetter(1), reverse=True)
+            },
+            "total_lines": total_lines,
+            "aider_total": aider_total,
+            "aider_percentage": round(aider_percentage, 2),
+        })
     return results
 
 
@@ -225,35 +221,31 @@ def main():
 def get_counts_for_file(start_tag, end_tag, authors, fname):
     try:
         if end_tag:
-            text = run(
-                [
-                    "git",
-                    "blame",
-                    "-M100",  # Detect moved lines within a file with 100% similarity
-                    "-C100",  # Detect moves across files with 100% similarity
-                    "-C",  # Increase detection effort
-                    "-C",  # Increase detection effort even more
-                    "--abbrev=9",
-                    f"{start_tag}..{end_tag}",
-                    "--",
-                    fname,
-                ]
-            )
+            text = run([
+                "git",
+                "blame",
+                "-M100",  # Detect moved lines within a file with 100% similarity
+                "-C100",  # Detect moves across files with 100% similarity
+                "-C",  # Increase detection effort
+                "-C",  # Increase detection effort even more
+                "--abbrev=9",
+                f"{start_tag}..{end_tag}",
+                "--",
+                fname,
+            ])
         else:
-            text = run(
-                [
-                    "git",
-                    "blame",
-                    "-M100",  # Detect moved lines within a file with 100% similarity
-                    "-C100",  # Detect moves across files with 100% similarity
-                    "-C",  # Increase detection effort
-                    "-C",  # Increase detection effort even more
-                    "--abbrev=9",
-                    f"{start_tag}..HEAD",
-                    "--",
-                    fname,
-                ]
-            )
+            text = run([
+                "git",
+                "blame",
+                "-M100",  # Detect moved lines within a file with 100% similarity
+                "-C100",  # Detect moves across files with 100% similarity
+                "-C",  # Increase detection effort
+                "-C",  # Increase detection effort even more
+                "--abbrev=9",
+                f"{start_tag}..HEAD",
+                "--",
+                fname,
+            ])
         if not text:
             return None
         text = text.splitlines()

@@ -118,9 +118,7 @@ class SubAgent:
     def update_progress(self, message: str) -> None:
         """Update progress message."""
         self.progress = message
-        self.messages.append(
-            {
-                "timestamp": time.time(),
-                "message": message,
-            }
-        )
+        self.messages.append({
+            "timestamp": time.time(),
+            "message": message,
+        })

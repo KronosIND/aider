@@ -16,9 +16,7 @@ class BaseCoderHistoryMixin:
         hooks = self._get_hooks_manager()
         if hooks:
             try:
-                pre_result = hooks.execute(
-                    "pre_summarize", messages=self.done_messages, coder=self
-                )
+                pre_result = hooks.execute("pre_summarize", messages=self.done_messages, coder=self)
             except Exception as e:
                 pre_result = {}
                 if hooks.verbose:

@@ -58,14 +58,12 @@ class HookPoint(Enum):
 
 
 # Hook points whose hooks may veto (block) the pending action.
-VETOABLE_HOOK_POINTS = frozenset(
-    {
-        HookPoint.PRE_COMMAND,
-        HookPoint.PRE_MESSAGE,  # legacy name: pre_send
-        HookPoint.PRE_EDIT,
-        HookPoint.PRE_SUMMARIZE,
-    }
-)
+VETOABLE_HOOK_POINTS = frozenset({
+    HookPoint.PRE_COMMAND,
+    HookPoint.PRE_MESSAGE,  # legacy name: pre_send
+    HookPoint.PRE_EDIT,
+    HookPoint.PRE_SUMMARIZE,
+})
 
 # Legacy hook names (aider/hooks.py API) and the hook point each one maps to.
 _LEGACY_HOOK_NAMES = {
@@ -294,10 +292,11 @@ class HooksManager:
             return False
 
         try:
+            cb_name = getattr(callback, "__qualname__", getattr(callback, "__name__", "callback"))
             self.register_hook(
                 name=(
                     f"{hook_name}:{getattr(callback, '__module__', 'unknown')}:"
-                    f"{getattr(callback, '__qualname__', getattr(callback, '__name__', 'callback'))}:"
+                    f"{cb_name}:"
                     f"{id(callback)}"
                 ),
                 hook_point=hook_point,
@@ -571,12 +570,10 @@ class HooksManager:
                 if isinstance(callback_result, dict):
                     results["data"].update(callback_result)
             else:
-                results["errors"].append(
-                    {
-                        "error": result.get("error"),
-                        "hook_name": result.get("hook_name"),
-                    }
-                )
+                results["errors"].append({
+                    "error": result.get("error"),
+                    "hook_name": result.get("hook_name"),
+                })
 
     def execute(self, hook_name: str, *args, **kwargs) -> Dict[str, Any]:
         """
@@ -632,7 +629,7 @@ class HooksManager:
     async def execute_async(self, hook_name: str, *args, **kwargs) -> Dict[str, Any]:
         """
         Async version of execute for use in async contexts.
-        
+
         This avoids nested asyncio.run() calls which would fail.
         """
         results = {
@@ -715,7 +712,7 @@ class HooksManager:
         """Execute a single hook with async support."""
         import asyncio
         import time
-        
+
         start_time = time.time()
         last_error = None
 

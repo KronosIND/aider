@@ -235,12 +235,10 @@ class BaseCoderFilesMixin:
                         {"type": "text", "text": f"Video file (frames): {rel_fname}"}
                     ]
                     for frame_base64 in frames:
-                        multimodal_messages += [
-                            {
-                                "type": "image_url",
-                                "image_url": {"url": f"data:image/jpeg;base64,{frame_base64}"},
-                            }
-                        ]
+                        multimodal_messages += [{
+                            "type": "image_url",
+                            "image_url": {"url": f"data:image/jpeg;base64,{frame_base64}"},
+                        }]
                 continue
 
             if is_audio_file(fname) and supports_audio:

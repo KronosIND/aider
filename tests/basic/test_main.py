@@ -12,11 +12,11 @@ from prompt_toolkit.input import DummyInput
 from prompt_toolkit.output import DummyOutput
 
 from aider.args import get_parser
+from aider.bootstrap.launch import check_gitignore, load_dotenv_files, setup_git
 from aider.coders import Coder
 from aider.dump import dump  # noqa: F401
 from aider.io import InputOutput
 from aider.main import main
-from aider.bootstrap.launch import check_gitignore, load_dotenv_files, setup_git
 from aider.utils import GitTemporaryDirectory, IgnorantTemporaryDirectory, make_repo
 
 
@@ -398,10 +398,10 @@ class TestMain(TestCase):
                 # Mock attributes accessed by SwitchCoder or analytics
                 mock_coder.main_model.name = "gpt-4"
                 mock_coder.main_model.edit_format = "diff"
-                
+
                 # Make the loop exit after one iteration
                 mock_coder.run_async.side_effect = [None, SystemExit()]
-                
+
                 MockCoder.return_value = mock_coder
                 with patch("aider.io.InputOutput") as MockSend:
 
@@ -429,7 +429,7 @@ class TestMain(TestCase):
     def test_main_message_adds_to_input_history(self, MockInputOutput, mock_create_coder):
         test_message = "test message"
         mock_io_instance = MockInputOutput.return_value
-        
+
         mock_coder = AsyncMock()
         mock_coder.run_async.side_effect = [None, SystemExit()]
         mock_coder.main_model.name = "gpt-4"
@@ -868,9 +868,10 @@ class TestMain(TestCase):
 
     def test_return_coder_does_not_start_background_semantic_index(self):
         with GitTemporaryDirectory():
-            with patch("aider.bootstrap.launch.check_and_load_imports") as mock_imports, patch(
-                "threading.Thread"
-            ) as mock_thread:
+            with (
+                patch("aider.bootstrap.launch.check_and_load_imports") as mock_imports,
+                patch("threading.Thread") as mock_thread,
+            ):
                 coder = main(
                     ["--exit", "--yes"],
                     input=DummyInput(),
@@ -880,11 +881,10 @@ class TestMain(TestCase):
 
             self.assertIsInstance(coder, Coder)
             mock_imports.assert_not_called()
-            
+
             # Filter out patch-stdout-flush-thread calls which are legitimate part of IO
             other_threads = [
-                c for c in mock_thread.call_args_list 
-                if "patch-stdout-flush-thread" not in str(c)
+                c for c in mock_thread.call_args_list if "patch-stdout-flush-thread" not in str(c)
             ]
             self.assertEqual(len(other_threads), 0, f"Unexpected threads started: {other_threads}")
 
@@ -1096,16 +1096,14 @@ class TestMain(TestCase):
     def test_set_env_multiple(self):
         # Test setting multiple environment variables
         with GitTemporaryDirectory():
-            main(
-                [
-                    "--set-env",
-                    "TEST_VAR1=value1",
-                    "--set-env",
-                    "TEST_VAR2=value2",
-                    "--exit",
-                    "--yes",
-                ]
-            )
+            main([
+                "--set-env",
+                "TEST_VAR1=value1",
+                "--set-env",
+                "TEST_VAR2=value2",
+                "--exit",
+                "--yes",
+            ])
             self.assertEqual(os.environ.get("TEST_VAR1"), "value1")
             self.assertEqual(os.environ.get("TEST_VAR2"), "value2")
 
@@ -1541,8 +1539,9 @@ class TestMain(TestCase):
                     "mode": "chat",
                 }
             }
-            
+
             from aider.models import model_info_manager
+
             with patch.dict(model_info_manager.local_model_metadata, test_model_metadata):
                 # Capture stdout to check the output
                 with patch("sys.stdout", new_callable=StringIO) as mock_stdout:
@@ -1552,7 +1551,7 @@ class TestMain(TestCase):
                         output=DummyOutput(),
                     )
                     output = mock_stdout.getvalue()
-    
+
                     # Check that the resource model appears in the output
                     self.assertIn("resource-provider/special-model", output)
 

@@ -1,13 +1,15 @@
 from typing import Any, Dict, Optional
+
+from rich.columns import Columns
 from rich.console import Console
 from rich.layout import Layout
 from rich.live import Live
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
-from rich.columns import Columns
 
 from ..io_interfaces import TerminalUIObserver
+
 
 class LiveDashboard(TerminalUIObserver):
     """
@@ -19,23 +21,23 @@ class LiveDashboard(TerminalUIObserver):
         self.console = console or Console()
         self.live: Optional[Live] = None
         self.layout = Layout()
-        
+
         # State
         self.current_phase = "Idle"
         self.phase_status = "pending"
         self.phases = ["Librarian", "Architect", "Reviewer", "Security Scan", "Editor"]
         self.phase_results = {p: "pending" for p in self.phases}
-        
+
         self.total_cost = 0.0
         self.budget_percentage = 0.0
-        
+
         self.security_status = "Safe"
         self.security_color = "green"
         self.security_violations = 0
-        
+
         self.agents: Dict[str, Dict] = {}
         self.reasoning_text = ""
-        
+
         self._init_layout()
 
     def _init_layout(self):
@@ -45,7 +47,7 @@ class LiveDashboard(TerminalUIObserver):
             Layout(name="main", ratio=1),
             Layout(name="footer", size=3),
         )
-        
+
         self.layout["main"].split_row(
             Layout(name="pipeline", ratio=1),
             Layout(name="reasoning", ratio=2),
@@ -67,14 +69,22 @@ class LiveDashboard(TerminalUIObserver):
         # Header
         self.layout["header"].update(
             Panel(
-                Columns([
-                    Text("Mode: AUTO", style="bold green"),
-                    Text(f"Phase: {self.current_phase}", style="bold yellow"),
-                    Text(f"Security: {self.security_status}", style=f"bold {self.security_color}"),
-                    Text(f"Budget: ${self.total_cost:.3f} ({self.budget_percentage:.1f}%)", style="bold magenta"),
-                ], expand=True),
+                Columns(
+                    [
+                        Text("Mode: AUTO", style="bold green"),
+                        Text(f"Phase: {self.current_phase}", style="bold yellow"),
+                        Text(
+                            f"Security: {self.security_status}", style=f"bold {self.security_color}"
+                        ),
+                        Text(
+                            f"Budget: ${self.total_cost:.3f} ({self.budget_percentage:.1f}%)",
+                            style="bold magenta",
+                        ),
+                    ],
+                    expand=True,
+                ),
                 title="Aider Autonomous Dashboard",
-                border_style="blue"
+                border_style="blue",
             )
         )
 
@@ -85,13 +95,12 @@ class LiveDashboard(TerminalUIObserver):
 
         for phase in self.phases:
             status = self.phase_results.get(phase, "pending")
-            color = "green" if status == "complete" else "yellow" if status == "running" else "white"
-            icon = "✓" if status == "complete" else "▶" if status == "running" else "○"
-            pipeline_table.add_row(
-                Text(phase, style=color),
-                Text(f"{icon} {status}", style=color)
+            color = (
+                "green" if status == "complete" else "yellow" if status == "running" else "white"
             )
-        
+            icon = "✓" if status == "complete" else "▶" if status == "running" else "○"
+            pipeline_table.add_row(Text(phase, style=color), Text(f"{icon} {status}", style=color))
+
         self.layout["pipeline"].update(
             Panel(pipeline_table, title="Task Pipeline", border_style="cyan")
         )
@@ -101,17 +110,17 @@ class LiveDashboard(TerminalUIObserver):
             Panel(
                 Text(self.reasoning_text or "Waiting for reasoning...", overflow="ellipsis"),
                 title="LLM Reasoning Stream",
-                border_style="green"
+                border_style="green",
             )
         )
 
         # Footer (Agents)
-        agent_count = len([a for a in self.agents.values() if a['status'] == 'running'])
+        agent_count = len([a for a in self.agents.values() if a["status"] == "running"])
         self.layout["footer"].update(
             Panel(
                 Text(f"Active Sub-Agents: {agent_count}", justify="center"),
                 title="Swarm Status",
-                border_style="dim"
+                border_style="dim",
             )
         )
 
@@ -125,7 +134,7 @@ class LiveDashboard(TerminalUIObserver):
             if idx != -1:
                 for i in range(idx):
                     self.phase_results[self.phases[i]] = "complete"
-        
+
         self._update_renderables()
 
     def on_cost_update(self, total: float, percentage: float):
@@ -154,7 +163,7 @@ class LiveDashboard(TerminalUIObserver):
         else:
             self.security_status = "Blocked"
             self.security_color = "red"
-        
+
         self.security_violations = len(result.violations)
         self._update_renderables()
 

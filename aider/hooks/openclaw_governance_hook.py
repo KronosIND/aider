@@ -31,24 +31,22 @@ from typing import Any, Dict, Optional
 
 # Commands that stay available while the stop flag exists: they only inspect or
 # trim local session state and never call the LLM, edit files or run programs.
-SAFE_COMMANDS = frozenset(
-    {
-        "help",
-        "exit",
-        "quit",
-        "ls",
-        "tokens",
-        "cost",
-        "settings",
-        "config",
-        "shortcuts",
-        "welcome",
-        "clear",
-        "reset",
-        "drop",
-        "diff",
-    }
-)
+SAFE_COMMANDS = frozenset({
+    "help",
+    "exit",
+    "quit",
+    "ls",
+    "tokens",
+    "cost",
+    "settings",
+    "config",
+    "shortcuts",
+    "welcome",
+    "clear",
+    "reset",
+    "drop",
+    "diff",
+})
 
 
 def _root() -> Path:

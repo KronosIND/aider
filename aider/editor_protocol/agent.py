@@ -1,4 +1,5 @@
 """Aider ACP Agent implementation using official SDK."""
+
 import asyncio
 import time
 import uuid

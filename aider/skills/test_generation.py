@@ -65,14 +65,12 @@ class TestGenerationSkill(Skill, AgentSkillMixin):
         tasks = []
         for i, filepath in enumerate(files):
             prompt = self._create_test_prompt(filepath, test_framework, coverage_target)
-            tasks.append(
-                {
-                    "name": f"test_gen_{i}",
-                    "prompt": prompt,
-                    "model": model,
-                    "files": [filepath],
-                }
-            )
+            tasks.append({
+                "name": f"test_gen_{i}",
+                "prompt": prompt,
+                "model": model,
+                "files": [filepath],
+            })
 
         # Spawn agents
         start_time = time.monotonic()
@@ -260,10 +258,9 @@ class CoverageAnalysisSkill(Skill, AgentSkillMixin):
             # Spawn agents to analyze each file
             tasks = []
             for filepath in files:
-                tasks.append(
-                    {
-                        "name": f"coverage_{filepath}",
-                        "prompt": f"""Analyze test coverage for '{filepath}'.
+                tasks.append({
+                    "name": f"coverage_{filepath}",
+                    "prompt": f"""Analyze test coverage for '{filepath}'.
 Identify:
 1. Functions/methods without tests
 2. Branches not covered
@@ -271,8 +268,7 @@ Identify:
 
 Output a list of specific test cases needed to improve coverage.
 """,
-                    }
-                )
+                })
 
             await self.spawn_agents(tasks)
             results = await self.wait_for_all()

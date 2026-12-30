@@ -84,6 +84,7 @@ def make_new_repo(git_root, io):
 
 def setup_git(git_root, io):
     from aider.repo import ANY_GIT_ERROR
+
     if git is None:
         return
 
@@ -469,47 +470,43 @@ def prepare_repo_and_runtime(args, io, analytics, hooks_manager, main_model, fna
         analytics=analytics,
         hooks_manager=hooks_manager,
         resolve_defaults=False,
-        max_budget=getattr(args, 'budget', None) or 5.0,
+        max_budget=getattr(args, "budget", None) or 5.0,
     )
     return False, None, repo, runtime
 
 
 def should_preload_imports(args, return_coder=False):
-    return not any(
-        [
-            return_coder,
-            args.exit,
-            args.message,
-            args.message_file,
-            args.mcp,
-            args.acp,
-            args.show_prompts,
-            args.lint,
-            args.test,
-            args.commit,
-            args.show_repo_map,
-            args.apply,
-        ]
-    )
+    return not any([
+        return_coder,
+        args.exit,
+        args.message,
+        args.message_file,
+        args.mcp,
+        args.acp,
+        args.show_prompts,
+        args.lint,
+        args.test,
+        args.commit,
+        args.show_repo_map,
+        args.apply,
+    ])
 
 
 def should_background_semantic_index(args, return_coder=False):
-    return not any(
-        [
-            return_coder,
-            args.exit,
-            args.message,
-            args.message_file,
-            args.mcp,
-            args.acp,
-            args.show_prompts,
-            args.lint,
-            args.test,
-            args.commit,
-            args.show_repo_map,
-            args.apply,
-        ]
-    )
+    return not any([
+        return_coder,
+        args.exit,
+        args.message,
+        args.message_file,
+        args.mcp,
+        args.acp,
+        args.show_prompts,
+        args.lint,
+        args.test,
+        args.commit,
+        args.show_repo_map,
+        args.apply,
+    ])
 
 
 def generate_search_path_list(default_file, git_root, command_line_file):
@@ -779,8 +776,7 @@ def parse_args(argv, git_root):
     from aider.args import get_parser
 
     blank_aider_env = {
-        key: value for key, value in os.environ.items()
-        if key.startswith("AIDER_") and not value
+        key: value for key, value in os.environ.items() if key.startswith("AIDER_") and not value
     }
 
     for key in blank_aider_env:

@@ -13,16 +13,15 @@ Matches kimi-cli UX flow with:
 """
 
 from .docked_prompt import DockedPromptSession, PromptMode
-from .status_bar import StatusBarRenderer
-from .live_output import LiveOutputManager, LiveRichConsole
-
-from .thinking_state import ThinkingStateManager, AsyncSendMessageAdapter, ThinkingState
 from .input_enhancements import (
     FileMentionCompleter,
-    SlashCommandCompleter,
     InputHighlighter,
+    SlashCommandCompleter,
     create_enhanced_completer,
 )
+from .live_output import LiveOutputManager, LiveRichConsole
+from .status_bar import StatusBarRenderer
+from .thinking_state import AsyncSendMessageAdapter, ThinkingState, ThinkingStateManager
 
 __all__ = [
     "DockedPromptSession",

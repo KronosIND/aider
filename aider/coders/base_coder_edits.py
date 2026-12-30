@@ -140,7 +140,10 @@ class BaseCoderEditsMixin:
             # For edit blocks, calculate the new content to show in diff
             if original is not None and updated is not None:
                 from .editblock_coder import do_replace
-                new_content = do_replace(full_path, old_content, original, updated, getattr(self, "fence", "```"))
+
+                new_content = do_replace(
+                    full_path, old_content, original, updated, getattr(self, "fence", "```")
+                )
                 if not new_content:
                     # If it failed to match, we still show the failed block
                     new_content = f"### [SEARCH/REPLACE FAILED]\n{updated}"

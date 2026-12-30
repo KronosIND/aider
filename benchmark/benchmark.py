@@ -729,12 +729,10 @@ def run_test_real(
     solution_files = set(config.get("files", {}).get("solution", []))
 
     # Forcibly ignore certain files not covered by test_files and example_files
-    ignore_files = set(
-        [
-            "CMakeLists.txt",
-            "Cargo.toml",
-        ]
-    )
+    ignore_files = set([
+        "CMakeLists.txt",
+        "Cargo.toml",
+    ])
 
     # Add all files under .meta and .docs directories
     ignore_files.update(str(p.relative_to(testdir)) for p in testdir.glob(".meta/**/*"))

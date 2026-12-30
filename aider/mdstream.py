@@ -122,6 +122,7 @@ class MarkdownStream:
         self.live = None
         self._live_started = False
         from rich.console import Console
+
         self.console = io.console if io else Console()
         self.live_window = self._compute_live_window()
         self.live_mode = True
@@ -180,6 +181,7 @@ class MarkdownStream:
         """
         # If we have a LiveRichConsole, use it instead of internal Live
         from aider.ui.live_output import LiveRichConsole
+
         if isinstance(self.console, LiveRichConsole):
             self._update_no_live(text, final)
             # LiveRichConsole will handle its own throttling via LiveOutputManager
@@ -259,16 +261,16 @@ class MarkdownStream:
 
     def _update_no_live(self, text: str, final: bool):
         """Update without using Rich Live - for Option B background mode.
-        
+
         Streams content directly to console using patch_stdout for proper
         positioning above the persistent prompt.
         """
         from prompt_toolkit.patch_stdout import patch_stdout
-        
+
         # Get new content since last update
-        new_content = text[len(self._accumulated_text):]
+        new_content = text[len(self._accumulated_text) :]
         self._accumulated_text = text
-        
+
         if not new_content:
             if final:
                 # Print final complete markdown
@@ -277,13 +279,13 @@ class MarkdownStream:
                     self.console.print(show)
                 self._accumulated_text = ""
             return
-        
+
         # For streaming, just print the new raw text
         # This gives immediate feedback without waiting for full markdown render
         with patch_stdout(raw=True):
             # Print new content as plain text for responsiveness
             self.console.print(new_content, end="")
-        
+
         if final:
             # Final render: clear line and print formatted markdown
             with patch_stdout(raw=True):

@@ -108,8 +108,9 @@ class PromptLiveViewDelegate:
         # Convert Rich renderable to prompt_toolkit formatted text
         # This is a simplified version - full implementation would
         # render to ANSI and convert
-        from rich.console import Console
         from io import StringIO
+
+        from rich.console import Console
 
         buf = StringIO()
         console = Console(file=buf, force_terminal=True, width=columns)
@@ -181,9 +182,7 @@ class PromptLiveViewDelegate:
         self.live_view.append_tool_call(tool_id, tool_name, argument)
         self._invalidate()
 
-    def finish_tool_call(
-        self, tool_id: str, result: dict, is_error: bool = False
-    ) -> None:
+    def finish_tool_call(self, tool_id: str, result: dict, is_error: bool = False) -> None:
         """Finish a tool call."""
         self.live_view.finish_tool_call(tool_id, result, is_error)
         self._invalidate()

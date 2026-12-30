@@ -1,12 +1,13 @@
-from typing import Optional
 import random
+from typing import Optional
+
 
 class HintManager:
     """
     Enterprise-grade Hint Manager for Aider.
     Provides proactive suggestions based on system events.
     """
-    
+
     TIPS = [
         "Try '/auto fix tests' if your tests are failing.",
         "Use '/agent spawn' to parallelize complex tasks.",
@@ -31,7 +32,7 @@ class HintManager:
             return "Budget usage is high. Use '/tokens' to see the breakdown."
         elif event_type == "idle":
             return random.choice(self.TIPS)
-        
+
         return None
 
     def show_hint(self, hint: str):

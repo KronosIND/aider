@@ -73,7 +73,11 @@ class RouterFileOpsMixin:
                 compressed=compressed,
             )
         except Exception as e:
-            self.io.tool_error(f"Failed to read file: {file_path}") if hasattr(self.io, "tool_error") else None
+            (
+                self.io.tool_error(f"Failed to read file: {file_path}")
+                if hasattr(self.io, "tool_error")
+                else None
+            )
             return ToolExecutionResult(
                 tool_name="read_file",
                 parameters=params,

@@ -120,9 +120,9 @@ class SessionRuntime:
             mcp_manager=MCPManager(),
             terminal_watcher=TerminalWatcher(),
             resilient_executor=ResilientExecutor(
-            circuit_breaker=CircuitBreakers.tool_execution(),
-            rate_limiter=RateLimiters.aggressive(),
-            backoff=BackoffStrategies.standard(),
+                circuit_breaker=CircuitBreakers.tool_execution(),
+                rate_limiter=RateLimiters.aggressive(),
+                backoff=BackoffStrategies.standard(),
             ),
             sandbox=create_sandbox(sandbox_type),
             cost_tracker=AccurateCostTracker(
@@ -155,7 +155,10 @@ class SessionRuntime:
             if getattr(self.agent_service, "executor", None) is not None:
                 self.agent_service.executor.io = io
 
-        if self.tool_services is not None and getattr(self.tool_services, "cost_tracker", None) is not None:
+        if (
+            self.tool_services is not None
+            and getattr(self.tool_services, "cost_tracker", None) is not None
+        ):
             self.tool_services.cost_tracker.hooks = self.hooks_manager
 
         self._sync_bound_coders()
@@ -173,7 +176,10 @@ class SessionRuntime:
         self.hooks_manager = hooks_manager
         if self.hooks_manager is not None:
             self.hooks_manager.io = self.io
-        if self.tool_services is not None and getattr(self.tool_services, "cost_tracker", None) is not None:
+        if (
+            self.tool_services is not None
+            and getattr(self.tool_services, "cost_tracker", None) is not None
+        ):
             self.tool_services.cost_tracker.hooks = hooks_manager
         self._sync_bound_coders()
         return hooks_manager

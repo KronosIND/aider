@@ -1,4 +1,5 @@
 """A2A message bus for intra-process agent communication."""
+
 import asyncio
 import logging
 from typing import Callable, Dict, List, Optional, Set

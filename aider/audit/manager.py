@@ -1,29 +1,33 @@
 """
 Enterprise Audit & Compliance Manager.
 
-This module provides automated traceability and audit logging for AI-driven 
+This module provides automated traceability and audit logging for AI-driven
 code changes, ensuring accountability and compliance in enterprise environments.
 """
 
 import json
 import logging
 import time
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
+
 
 @dataclass
 class AuditEvent:
     """Represents a single event in the session lifecycle."""
+
     timestamp: float = field(default_factory=time.time)
     event_type: str = ""
     details: Dict[str, Any] = field(default_factory=dict)
 
+
 @dataclass
 class SessionTraceability:
     """Complete traceability matrix for a single AI session."""
+
     session_id: str
     start_time: float = field(default_factory=time.time)
     user_request: str = ""
@@ -37,6 +41,7 @@ class SessionTraceability:
     end_time: Optional[float] = None
     events: List[AuditEvent] = field(default_factory=list)
 
+
 class AuditManager:
     """
     Manages session auditing and compliance reporting.
@@ -46,17 +51,15 @@ class AuditManager:
         self.root = Path(root_dir)
         self.audit_dir = self.root / ".aider" / "audit"
         self.audit_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # Initialize session traceability
-        self.trace = SessionTraceability(
-            session_id=f"audit_{int(time.time())}"
-        )
+        self.trace = SessionTraceability(session_id=f"audit_{int(time.time())}")
 
     def log_event(self, event_type: str, **details):
         """Log a specific audit event."""
         event = AuditEvent(event_type=event_type, details=details)
         self.trace.events.append(event)
-        
+
         # Update high-level trace fields based on event type
         if event_type == "librarian_complete":
             self.trace.librarian_files = details.get("files", [])
@@ -73,10 +76,10 @@ class AuditManager:
         self.trace.end_time = time.time()
         self.trace.total_cost = cost
         self.trace.final_diffs = diffs
-        
+
         report_path = self.audit_dir / f"{self.trace.session_id}.json"
-        
+
         with open(report_path, "w") as f:
             json.dump(asdict(self.trace), f, indent=2)
-            
+
         return report_path

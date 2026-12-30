@@ -1,4 +1,5 @@
 """A2A (Agent-to-Agent) protocol for subagent collaboration."""
+
 import logging
 
 from .agent import A2AEnabledAgent

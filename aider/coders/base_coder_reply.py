@@ -32,9 +32,10 @@ class BaseCoderReplyMixin:
             existing_basenames = {}
         else:
             addable_rel_fnames = self.get_addable_relative_files()
-            existing_basenames = {os.path.basename(f) for f in self.get_inchat_relative_files()} | {
-                os.path.basename(self.get_rel_fname(f)) for f in self.abs_read_only_fnames
-            }
+            existing_basenames = (
+                {os.path.basename(f) for f in self.get_inchat_relative_files()}
+                | {os.path.basename(self.get_rel_fname(f)) for f in self.abs_read_only_fnames}
+            )
 
         mentioned_rel_fnames = set()
         fname_to_rel_fnames = {}

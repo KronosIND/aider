@@ -40,12 +40,12 @@ def validate_budget(value):
         budget = float(value)
     except (TypeError, ValueError):
         raise argparse.ArgumentTypeError(f"Budget must be a number, got: {value}")
-    
+
     if budget < 0:
         raise argparse.ArgumentTypeError(f"Budget must be 0 or positive, got: {budget}")
     if budget > 10000:
         raise argparse.ArgumentTypeError(f"Budget seems unreasonably high (> $10,000): {budget}")
-    
+
     return budget
 
 
@@ -62,13 +62,11 @@ def get_parser(default_config_files, git_root):
     # stays in sync if new formats are added.
     from aider import coders as _aider_coders
 
-    edit_format_choices = sorted(
-        {
-            c.edit_format
-            for c in _aider_coders.__all__
-            if hasattr(c, "edit_format") and c.edit_format is not None
-        }
-    )
+    edit_format_choices = sorted({
+        c.edit_format
+        for c in _aider_coders.__all__
+        if hasattr(c, "edit_format") and c.edit_format is not None
+    })
     group = parser.add_argument_group("Main model")
     group.add_argument(
         "files", metavar="FILE", nargs="*", help="files to edit with an LLM (optional)"

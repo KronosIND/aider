@@ -1149,16 +1149,14 @@ def test_initialize_agents_configures_runtime_owned_service():
 def test_mcp_tools_list_includes_shared_skill_tools():
     """MCP discovery should expose shared skill descriptors as tools."""
     registry = Mock()
-    registry.list_skills.return_value = [
-        {
-            "name": "demo-skill",
-            "description": "Run demo work",
-            "supports_agents": False,
-            "version": "1.0.0",
-            "max_agents": 0,
-            "source": "python",
-        }
-    ]
+    registry.list_skills.return_value = [{
+        "name": "demo-skill",
+        "description": "Run demo work",
+        "supports_agents": False,
+        "version": "1.0.0",
+        "max_agents": 0,
+        "source": "python",
+    }]
     registry.get_metadata.return_value = {
         "name": "demo-skill",
         "description": "Run demo work",
@@ -1187,7 +1185,9 @@ def test_mcp_tools_list_prefers_coder_bound_registry_before_global_singleton():
     """MCP discovery should use coder-bound skill registry before the global singleton."""
     registry = Mock()
     registry.list_skills.return_value = []
-    coder = SimpleNamespace(runtime=SimpleNamespace(), skills_registry=registry, io=Mock(), verbose=False)
+    coder = SimpleNamespace(
+        runtime=SimpleNamespace(), skills_registry=registry, io=Mock(), verbose=False
+    )
 
     with patch("aider.skills.registry.get_registry", side_effect=AssertionError):
         response = AiderMCPServer(coder).handle_request({"id": 1, "method": "tools/list"})
@@ -1223,21 +1223,19 @@ async def test_mcp_skill_tool_executes_through_shared_registry():
         runtime=SimpleNamespace(skill_registry=registry), io=Mock(), verbose=True
     )
 
-    response = AiderMCPServer(coder).handle_request(
-        {
-            "id": 2,
-            "method": "tools/call",
-            "params": {
-                "name": "skill/demo-skill",
-                "arguments": {
-                    "message": "hello",
-                    "enable_agents": True,
-                    "max_agents": 3,
-                    "timeout": 7,
-                },
+    response = AiderMCPServer(coder).handle_request({
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+            "name": "skill/demo-skill",
+            "arguments": {
+                "message": "hello",
+                "enable_agents": True,
+                "max_agents": 3,
+                "timeout": 7,
             },
-        }
-    )
+        },
+    })
 
     assert created["name"] == "demo-skill"
     assert created["context"].coder is coder
@@ -1260,16 +1258,14 @@ def test_mcp_initialize_advertises_tools_and_resources():
 def test_mcp_resources_list_and_read_shared_runtime_state():
     """MCP resources should expose shared skills, agents, and A2A history."""
     registry = Mock()
-    registry.list_skills.return_value = [
-        {
-            "name": "demo-skill",
-            "description": "Run demo work",
-            "supports_agents": False,
-            "version": "1.0.0",
-            "max_agents": 0,
-            "source": "python",
-        }
-    ]
+    registry.list_skills.return_value = [{
+        "name": "demo-skill",
+        "description": "Run demo work",
+        "supports_agents": False,
+        "version": "1.0.0",
+        "max_agents": 0,
+        "source": "python",
+    }]
     registry.get_metadata.return_value = {
         "name": "demo-skill",
         "description": "Run demo work",
@@ -1377,16 +1373,14 @@ async def test_dynamic_acp_skill_respects_base_skill_contract():
 async def test_yaml_skill_accepts_context_and_runs_shell_handler():
     """YAML-defined skills can be instantiated with SkillContext and executed."""
     loader = YAMLSkillLoader()
-    skill_class = loader._create_skill_class(
-        {
-            "name": "yaml-echo",
-            "description": "Echo text",
-            "handler": {
-                "type": "shell",
-                "command": "printf hello",
-            },
-        }
-    )
+    skill_class = loader._create_skill_class({
+        "name": "yaml-echo",
+        "description": "Echo text",
+        "handler": {
+            "type": "shell",
+            "command": "printf hello",
+        },
+    })
     context = SkillContext()
     skill = skill_class(context)
 

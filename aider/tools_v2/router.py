@@ -222,9 +222,7 @@ class RouterConfig:
     audit_log_path: Optional[Path] = None
 
 
-class ToolRouterV2(
-    RouterFileOpsMixin, RouterMCPMixin, RouterSearchMixin, RouterTerminalMixin
-):
+class ToolRouterV2(RouterFileOpsMixin, RouterMCPMixin, RouterSearchMixin, RouterTerminalMixin):
     """
     Production tool router with full resilience and observability.
 

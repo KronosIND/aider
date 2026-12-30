@@ -1,7 +1,9 @@
 import unittest
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
+
 from aider.io import InputOutput
+
 
 class TestUnifiedIOSmoke(IsolatedAsyncioTestCase):
     def test_init_sync(self):
@@ -22,29 +24,30 @@ class TestUnifiedIOSmoke(IsolatedAsyncioTestCase):
         io = InputOutput(pretty=False, fancy_input=False)
         io.set_model("test-model")
         self.assertEqual(io.status_data["model_name"], "test-model")
-        
+
         io.set_git_branch("main")
         self.assertEqual(io.status_data["git_branch"], "main")
-        
+
         io.set_mode("AUTO")
         self.assertEqual(io.status_data["mode"], "AUTO")
 
-    @patch('aider.ui.DockedPromptSession')
-    @patch('aider.ui.live_output.LiveOutputManager')
+    @patch("aider.ui.DockedPromptSession")
+    @patch("aider.ui.live_output.LiveOutputManager")
     def test_docked_prompt_init(self, mock_live, mock_docked):
         """Verify docked prompt and live output are initialized when enabled."""
-        with patch.dict('os.environ', {'AIDER_DOCKED_PROMPT': '1'}):
+        with patch.dict("os.environ", {"AIDER_DOCKED_PROMPT": "1"}):
             io = InputOutput(pretty=True, fancy_input=True)
             self.assertIsNotNone(io._docked_prompt)
             self.assertIsNotNone(io._live_output)
             from aider.ui.live_output import LiveRichConsole
+
             self.assertIsInstance(io.console, LiveRichConsole)
 
     async def test_get_input_async_signature(self):
         """Verify get_input_async accepts edit_format argument."""
         io = InputOutput(pretty=False, fancy_input=False)
-        io.yes = True # Ensure it returns early
-        
+        io.yes = True  # Ensure it returns early
+
         # This should not raise TypeError
         result = await io.get_input_async(
             root=".",
@@ -52,29 +55,31 @@ class TestUnifiedIOSmoke(IsolatedAsyncioTestCase):
             addable_rel_fnames=[],
             commands=None,
             abs_read_only_fnames=[],
-            edit_format="diff"
+            edit_format="diff",
         )
         self.assertEqual(result, "")
 
     async def test_live_output_throttling(self):
         """Verify LiveOutputManager throttles refreshes."""
-        from aider.ui.live_output import LiveOutputManager
-        from rich.console import Console
         from unittest.mock import MagicMock
-        
+
+        from rich.console import Console
+
+        from aider.ui.live_output import LiveOutputManager
+
         console = Console(force_terminal=True)
         manager = LiveOutputManager(console)
         manager._live = MagicMock()
         manager._is_active = True
-        
+
         # First refresh should happen
         manager.refresh()
         self.assertEqual(manager._live.update.call_count, 1)
-        
+
         # Immediate second refresh should be throttled
         manager.refresh()
         self.assertEqual(manager._live.update.call_count, 1)
-        
+
         # Forced refresh should happen regardless
         manager.refresh(force=True)
         self.assertEqual(manager._live.update.call_count, 2)
@@ -91,5 +96,6 @@ class TestUnifiedIOSmoke(IsolatedAsyncioTestCase):
         io.yes = True
         self.assertEqual(io.prompt_ask("Name?", default="anon"), "yes")
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     unittest.main()

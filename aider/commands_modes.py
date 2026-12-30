@@ -22,23 +22,28 @@ class ModeCommandsMixin:
             editor_model=self.coder.main_model.editor_model.name,
             weak_model=self.coder.main_model.weak_model.name,
         )
-        
+
         # Show cost preview before switching
         input_cost = model.info.get("input_cost_per_token", 0) or 0
         output_cost = model.info.get("output_cost_per_token", 0) or 0
-        
+
         if input_cost or output_cost:
             input_1k = input_cost * 1000
             output_1k = output_cost * 1000
             self.io.tool_output(f"Model: {model.name}")
-            self.io.tool_output(f"Cost: ${input_1k:.2f} per 1K input, ${output_1k:.2f} per 1K output tokens")
-            
+            self.io.tool_output(
+                f"Cost: ${input_1k:.2f} per 1K input, ${output_1k:.2f} per 1K output tokens"
+            )
+
             # Compare with current model
             old_input = self.coder.main_model.info.get("input_cost_per_token", 0) or 0
-            
+
             if old_input and input_cost > old_input * 2:
-                self.io.tool_warning(f"This model is {input_cost/old_input:.1f}x more expensive than {self.coder.main_model.name}")
-        
+                self.io.tool_warning(
+                    f"This model is {input_cost / old_input:.1f}x more expensive than"
+                    f" {self.coder.main_model.name}"
+                )
+
         models.sanity_check_models(self.io, model)
 
         old_model_edit_format = self.coder.main_model.edit_format
@@ -95,21 +100,19 @@ class ModeCommandsMixin:
             )
         )
 
-        show_formats = OrderedDict(
-            [
-                ("help", "Get help about using aider (usage, config, troubleshoot)."),
-                ("ask", "Ask questions about your code without making any changes."),
-                ("code", "Ask for changes to your code (using the best edit format)."),
+        show_formats = OrderedDict([
+            ("help", "Get help about using aider (usage, config, troubleshoot)."),
+            ("ask", "Ask questions about your code without making any changes."),
+            ("code", "Ask for changes to your code (using the best edit format)."),
+            (
+                "architect",
                 (
-                    "architect",
-                    (
-                        "Work with an architect model to design code changes, and an editor to make"
-                        " them. Use --dashboard to enable the live dashboard UI."
-                    ),
+                    "Work with an architect model to design code changes, and an editor to make"
+                    " them. Use --dashboard to enable the live dashboard UI."
                 ),
-                ("context", "Automatically identify which files will need to be edited."),
-            ]
-        )
+            ),
+            ("context", "Automatically identify which files will need to be edited."),
+        ])
 
         if ef not in valid_formats and ef not in show_formats:
             if ef:
@@ -154,22 +157,20 @@ class ModeCommandsMixin:
             desc = info["description"] or "No description available."
             self.io.tool_output(f"{pad.format(cmd=cmd)} {desc}{alias_text}")
         self.io.tool_output()
-        self.io.tool_output(
-            "Use `/help <question>` to ask questions about how to use aider."
-        )
+        self.io.tool_output("Use `/help <question>` to ask questions about how to use aider.")
 
     def cmd_help(self, args):
         "Ask questions about aider or show help for a specific command"
-        
+
         args_clean = args.strip()
         if not args_clean:
             self.basic_help()
             return
-        
+
         # Check if user is asking for help on a specific command
         if args_clean.startswith("/"):
             args_clean = args_clean[1:]  # Remove leading /
-        
+
         metadata = self.get_command_metadata()
         if args_clean in metadata:
             info = metadata[args_clean]
@@ -183,9 +184,10 @@ class ModeCommandsMixin:
                 aliases = ", ".join(f"/{a}" for a in info["aliases"])
                 self.io.tool_output(f"Aliases: {aliases}")
             return
-        
+
         # Check aliases
         from aider.commands import Commands
+
         if args_clean in Commands.command_aliases:
             target = Commands.command_aliases[args_clean]
             self.io.tool_output(f"Alias: /{args_clean} -> /{target}")
@@ -246,7 +248,7 @@ class ModeCommandsMixin:
     def cmd_welcome(self, args):
         "Show the welcome message and quick start guide"
         from aider import __version__
-        
+
         self.io.tool_output("")
         self.io.tool_output(f"Aider v{__version__}")
         self.io.tool_output("=" * 50)
@@ -269,7 +271,7 @@ class ModeCommandsMixin:
         self.io.tool_output("  - Type naturally, aider will help you code")
         self.io.tool_output("  - Press Ctrl+C to cancel a request")
         self.io.tool_output("")
-        
+
         # Show current context
         if self.coder:
             self.io.tool_output("Current Context:")
@@ -284,7 +286,7 @@ class ModeCommandsMixin:
     def cmd_suggest(self, args):
         "Suggest aider commands based on current state"
         suggestions = []
-        
+
         # Check for dirty files
         if self.coder.repo:
             dirty = self.coder.repo.get_dirty_files()
@@ -292,22 +294,22 @@ class ModeCommandsMixin:
             if dirty_in_chat:
                 suggestions.append(("/commit", f"Commit {len(dirty_in_chat)} modified file(s)"))
                 suggestions.append(("/diff", "Review pending changes"))
-        
+
         # Check if no files in chat
         if not self.coder.get_inchat_relative_files():
             suggestions.append(("/add .", "Add all files to chat"))
-        
+
         # Check token usage
-        if hasattr(self.coder, 'total_tokens_sent') and self.coder.total_tokens_sent > 5000:
+        if hasattr(self.coder, "total_tokens_sent") and self.coder.total_tokens_sent > 5000:
             suggestions.append(("/tokens", "Check token usage"))
-        
+
         # Check for test command
-        if hasattr(self.coder, 'test_cmd') and self.coder.test_cmd:
+        if hasattr(self.coder, "test_cmd") and self.coder.test_cmd:
             suggestions.append(("/test", f"Run tests ({self.coder.test_cmd})"))
-        
+
         # Always suggest help
         suggestions.append(("/help", "List all commands"))
-        
+
         if suggestions:
             self.io.tool_output("Suggested commands:")
             self.io.tool_output("-" * 40)
@@ -321,7 +323,7 @@ class ModeCommandsMixin:
         import platform
         import subprocess
         from pathlib import Path
-        
+
         # Find settings file
         settings_path = Path.home() / ".aider.conf.yml"
         if not settings_path.exists():
@@ -345,7 +347,7 @@ class ModeCommandsMixin:
 """
             settings_path.write_text(template)
             self.io.tool_output(f"Created settings file: {settings_path}")
-        
+
         try:
             system = platform.system()
             if system == "Darwin":
@@ -354,7 +356,7 @@ class ModeCommandsMixin:
                 subprocess.run(["xdg-open", str(settings_path)])
             elif system == "Windows":
                 subprocess.run(["start", str(settings_path)], shell=True)
-            
+
             self.io.tool_output(f"Opening: {settings_path}")
         except Exception as e:
             self.io.tool_error(f"Could not open settings: {e}")
@@ -363,40 +365,44 @@ class ModeCommandsMixin:
     def cmd_config(self, args):
         "Show current configuration settings"
         args_clean = args.strip().lower()
-        
+
         # Get relevant config from args
         self.io.tool_output("Current Configuration:")
         self.io.tool_output("-" * 40)
-        
+
         # Model info
         self.io.tool_output(f"Model: {self.coder.main_model.name}")
-        if hasattr(self.coder.main_model, 'weak_model') and self.coder.main_model.weak_model:
+        if hasattr(self.coder.main_model, "weak_model") and self.coder.main_model.weak_model:
             if self.coder.main_model.weak_model != self.coder.main_model:
                 self.io.tool_output(f"Weak model: {self.coder.main_model.weak_model.name}")
-        
+
         # Edit format
         self.io.tool_output(f"Edit format: {self.coder.edit_format}")
-        
+
         # Auto settings
-        self.io.tool_output(f"\nAuto-commit: {'enabled' if self.coder.auto_commits else 'disabled'}")
+        self.io.tool_output(
+            f"\nAuto-commit: {'enabled' if self.coder.auto_commits else 'disabled'}"
+        )
         self.io.tool_output(f"Auto-lint: {'enabled' if self.coder.auto_lint else 'disabled'}")
         self.io.tool_output(f"Auto-test: {'enabled' if self.coder.auto_test else 'disabled'}")
-        
+
         # Repo settings
         if self.coder.repo:
             self.io.tool_output(f"\nGit repo: {self.coder.repo.get_rel_repo_dir()}")
-            self.io.tool_output(f"Dirty commits: {'enabled' if self.coder.dirty_commits else 'disabled'}")
-        
+            self.io.tool_output(
+                f"Dirty commits: {'enabled' if self.coder.dirty_commits else 'disabled'}"
+            )
+
         # Show args if requested
-        if args_clean == "--all" and hasattr(self.coder, 'args'):
+        if args_clean == "--all" and hasattr(self.coder, "args"):
             self.io.tool_output("\nAll settings (from args):")
             for attr in dir(self.coder.args):
-                if not attr.startswith('_'):
+                if not attr.startswith("_"):
                     val = getattr(self.coder.args, attr)
                     if not callable(val):
                         # Mask sensitive values
-                        if any(s in attr.lower() for s in ['key', 'token', 'password', 'secret']):
-                            val = '*' * 8 if val else None
+                        if any(s in attr.lower() for s in ["key", "token", "password", "secret"]):
+                            val = "*" * 8 if val else None
                         self.io.tool_output(f"  {attr}: {val}")
 
     def cmd_shortcuts(self, args):
@@ -413,12 +419,12 @@ class ModeCommandsMixin:
             ("Ctrl+U", "Cut entire line"),
             ("/", "Start command (at beginning of line)"),
         ]
-        
+
         self.io.tool_output("Keyboard Shortcuts:")
         self.io.tool_output("-" * 40)
         for key, desc in shortcuts:
             self.io.tool_output(f"  {key:<20} {desc}")
-        
+
         self.io.tool_output("\nCommands:")
         self.io.tool_output("-" * 40)
         self.io.tool_output("  /<command>           Run a slash command")
@@ -470,7 +476,6 @@ class ModeCommandsMixin:
 
     def _generic_chat_command(self, args, edit_format, placeholder=None):
         from aider.commands import SwitchCoder
-        
 
         if not args.strip():
             return self.cmd_chat_mode(edit_format)

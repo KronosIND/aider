@@ -110,16 +110,14 @@ def peek_next_section(lines: List[str], index: int) -> Tuple[List[str], List[Chu
         norm_line = _norm(line)
 
         # Check for section terminators
-        if norm_line.startswith(
-            (
-                "@@",
-                "*** End Patch",
-                "*** Update File:",
-                "*** Delete File:",
-                "*** Add File:",
-                "*** End of File",  # Special terminator
-            )
-        ):
+        if norm_line.startswith((
+            "@@",
+            "*** End Patch",
+            "*** Update File:",
+            "*** Delete File:",
+            "*** Add File:",
+            "*** End of File",  # Special terminator
+        )):
             break
         if norm_line == "***":  # Legacy/alternative terminator? Handle just in case.
             break
@@ -229,8 +227,7 @@ class PatchCoder(Coder):
         # Check for patch sentinels
         lines = content.splitlines()
         if (
-            len(lines) < 2
-            or not _norm(lines[0]).startswith("*** Begin Patch")
+            len(lines) < 2 or not _norm(lines[0]).startswith("*** Begin Patch")
             # Allow flexible end, might be EOF or just end of stream
             # or _norm(lines[-1]) != "*** End Patch"
         ):
@@ -421,14 +418,12 @@ class PatchCoder(Coder):
         while index < len(lines):
             norm_line = _norm(lines[index])
             # Check for terminators for *this* file update
-            if norm_line.startswith(
-                (
-                    "*** End Patch",
-                    "*** Update File:",
-                    "*** Delete File:",
-                    "*** Add File:",
-                )
-            ):
+            if norm_line.startswith((
+                "*** End Patch",
+                "*** Update File:",
+                "*** Delete File:",
+                "*** Add File:",
+            )):
                 break  # End of this file's update section
 
             # Handle @@ scope lines (optional)
@@ -520,14 +515,12 @@ class PatchCoder(Coder):
             line = lines[index]
             norm_line = _norm(line)
             # Stop if we hit another action or end marker
-            if norm_line.startswith(
-                (
-                    "*** End Patch",
-                    "*** Update File:",
-                    "*** Delete File:",
-                    "*** Add File:",
-                )
-            ):
+            if norm_line.startswith((
+                "*** End Patch",
+                "*** Update File:",
+                "*** Delete File:",
+                "*** Add File:",
+            )):
                 break
 
             # Expect lines to start with '+'

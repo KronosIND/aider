@@ -245,9 +245,10 @@ def replace_part_with_missing_leading_whitespace(whole_lines, part_lines, replac
     # Either omitting all leading whitespace, or including only some of it.
 
     # Outdent everything in part_lines and replace_lines by the max fixed amount possible
-    leading = [len(p) - len(p.lstrip()) for p in part_lines if p.strip()] + [
-        len(p) - len(p.lstrip()) for p in replace_lines if p.strip()
-    ]
+    leading = (
+        [len(p) - len(p.lstrip()) for p in part_lines if p.strip()]
+        + [len(p) - len(p.lstrip()) for p in replace_lines if p.strip()]
+    )
 
     if leading and min(leading):
         num_leading = min(leading)

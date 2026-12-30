@@ -39,11 +39,11 @@ from rich.markdown import Markdown
 from rich.style import Style as RichStyle
 from rich.text import Text
 
+from aider.async_compat import AsyncLock, get_running_loop
+from aider.async_running_prompt import AsyncRunningPromptManager
 from aider.mdstream import MarkdownStream
 from aider.ui import DockedPromptSession, PromptMode
 from aider.ui.live_output import LiveOutputManager, LiveRichConsole
-from aider.async_compat import AsyncLock, get_running_loop
-from aider.async_running_prompt import AsyncRunningPromptManager
 
 from .dump import dump  # noqa: F401
 from .editor import pipe_editor
@@ -59,11 +59,11 @@ NOTIFICATION_MESSAGE = "Aider is waiting for your input"
 class AsyncAiderPromptSession:
     """
     Async-aware wrapper for prompt_toolkit's PromptSession.
-    
+
     Provides async prompt support with proper integration for background
     generation scenarios.
     """
-    
+
     def __init__(self, session: PromptSession = None):
         self._session = session
         self._running_prompt_delegate = None
@@ -71,59 +71,59 @@ class AsyncAiderPromptSession:
         self._queue_lock = threading.Lock()
         # Backward compatibility: track last submission state
         self.last_submission_was_running = False
-    
+
     @property
     def session(self) -> PromptSession:
         return self._session
-    
+
     @property
     def app(self):
         if self._session is None:
             return None
         return self._session.app
-    
+
     def attach_running_prompt(self, delegate):
         """Attach a running prompt delegate for background generation."""
         self._running_prompt_delegate = delegate
         if self._session is not None and self._session.app:
             self._session.app.invalidate()
-    
+
     def detach_running_prompt(self, delegate=None):
         """Detach the running prompt delegate."""
         self._running_prompt_delegate = None
         if self._session is not None and self._session.app:
             self._session.app.invalidate()
-    
+
     @property
     def running_prompt_delegate(self):
         return self._running_prompt_delegate
-    
+
     def queue_input(self, text: str):
         """Queue input for later processing."""
         with self._queue_lock:
             self._input_queue.append(text)
-    
+
     def get_queued_input(self) -> Optional[str]:
         """Get queued input if any."""
         with self._queue_lock:
             return self._input_queue.pop(0) if self._input_queue else None
-    
+
     def has_queued_input(self) -> bool:
         """Check if there's queued input."""
         with self._queue_lock:
             return bool(self._input_queue)
-    
+
     async def prompt_async(self, message: str = "", **kwargs) -> str:
         """
         Async prompt using prompt_toolkit's prompt_async.
-        
+
         Uses patch_stdout to allow background output during prompt.
         """
         from prompt_toolkit.patch_stdout import patch_stdout
-        
+
         with patch_stdout(raw=True):
             return await self._session.prompt_async(message, **kwargs)
-    
+
     def prompt_sync(self, message: str = "", **kwargs) -> str:
         """Synchronous prompt (original behavior)."""
         return self._session.prompt(message, **kwargs)
@@ -425,7 +425,9 @@ class InputOutput:
         self.tool_error_color = ensure_hash_prefix(tool_error_color) if self.pretty else None
         self.tool_warning_color = ensure_hash_prefix(tool_warning_color) if self.pretty else None
         self.assistant_output_color = ensure_hash_prefix(assistant_output_color)
-        self.completion_menu_color = ensure_hash_prefix(completion_menu_color) if self.pretty else None
+        self.completion_menu_color = (
+            ensure_hash_prefix(completion_menu_color) if self.pretty else None
+        )
         self.completion_menu_bg_color = (
             ensure_hash_prefix(completion_menu_bg_color) if self.pretty else None
         )
@@ -453,7 +455,7 @@ class InputOutput:
             "footer_mode": "composer_empty",
         }
         self.dashboard = None
-        
+
         # Async and Generation state
         self._async_running_prompt_manager = None
         self._async_prompt_session = None
@@ -469,7 +471,7 @@ class InputOutput:
             self.hint_manager = SimpleNamespace(
                 get_contextual_hint=lambda event_type, data=None: None
             )
-        
+
         # Toast manager for notifications
         self.toast_manager = ToastManager()
 
@@ -504,7 +506,7 @@ class InputOutput:
         self._docked_prompt = None
         self._live_output = None
         self._base_console = self.console  # Keep reference to original console
-        
+
         # Only use docked prompt if we have fancy input and are in a real TTY
         is_interactive = hasattr(self.input, "isatty") and self.input.isatty()
         if not is_interactive and self.input is None:
@@ -528,7 +530,7 @@ class InputOutput:
                     self.console = LiveRichConsole(self._live_output, self.console)
             except Exception as err:
                 logger.debug(f"Could not initialize docked prompt: {err}")
-        
+
         if self.prompt_session and not self._docked_prompt:
             self._async_prompt_session = AsyncAiderPromptSession(self.prompt_session)
 
@@ -565,12 +567,12 @@ class InputOutput:
         """Clear the terminal screen."""
         if self.console:
             self.console.clear()
-    
+
     def start_live_output(self):
         """Start the live output display for docked prompt."""
         if self._live_output and not self._live_output.is_active:
             self._live_output.start()
-    
+
     def stop_live_output(self):
         """Stop the live output display."""
         if self._live_output and self._live_output.is_active:
@@ -603,26 +605,27 @@ class InputOutput:
                 git_branch=self.status_data.get("git_branch", ""),
                 cwd=self.root,
             )
-            
+
             # Start live output area if not already started
             self.start_live_output()
-            
+
             # Check for queued input first
             if self._docked_prompt.has_queued_input():
                 return self._docked_prompt.get_queued_input()
-                
+
             return await self._docked_prompt.prompt_async()
-        
+
         if self._async_prompt_session:
             # Check for queued input first
             queued = self._async_prompt_session.get_queued_input()
             if queued is not None:
                 return queued
-                
+
             return await self._async_prompt_session.prompt_async()
 
         # Fallback to sync prompt in executor if no async session
         from aider.async_compat import run_in_thread
+
         return await run_in_thread(
             self.get_input,
             root,
@@ -864,11 +867,9 @@ class InputOutput:
 
         if self.user_input_color:
             style_dict.setdefault("", self.user_input_color)
-            style_dict.update(
-                {
-                    "pygments.literal.string": f"bold italic {self.user_input_color}",
-                }
-            )
+            style_dict.update({
+                "pygments.literal.string": f"bold italic {self.user_input_color}",
+            })
 
         # Conditionally add 'completion-menu' style
         completion_menu_style = []
@@ -1391,12 +1392,14 @@ class InputOutput:
             self.user_input(f"{question}{res}", log_only=False)
         else:
             from prompt_toolkit.patch_stdout import patch_stdout
+
             with patch_stdout(raw=True):
                 while True:
                     try:
                         if self.prompt_session:
                             if get_running_loop():
                                 from aider.async_utils import run_async_safely
+
                                 res = run_async_safely(
                                     self.async_prompt_session.prompt_async(
                                         question,
@@ -1474,6 +1477,7 @@ class InputOutput:
             res = "no"
         else:
             from prompt_toolkit.patch_stdout import patch_stdout
+
             with patch_stdout(raw=True):
                 try:
                     if self.prompt_session:
@@ -1511,6 +1515,7 @@ class InputOutput:
         style = dict(style=color) if self.pretty and color else dict()
         self._prepare_terminal_output()
         from prompt_toolkit.patch_stdout import patch_stdout
+
         with patch_stdout(raw=True):
             try:
                 self.console.print(message, **style)
@@ -1577,6 +1582,7 @@ class InputOutput:
 
         self._prepare_terminal_output()
         from prompt_toolkit.patch_stdout import patch_stdout
+
         with patch_stdout(raw=True):
             self.console.print(show_resp)
 
@@ -1738,7 +1744,7 @@ class InputOutput:
     # =============================================================================
     # UI Modernization Methods (for backward compatibility with tests)
     # =============================================================================
-    
+
     def has_queued_input(self) -> bool:
         """Check if there's queued input."""
         if self._docked_prompt is not None:
@@ -1746,14 +1752,14 @@ class InputOutput:
         if self._async_prompt_session is not None:
             return self._async_prompt_session.has_queued_input()
         return False
-    
+
     def queue_input(self, message: str):
         """Queue input for later processing."""
         if self._docked_prompt is not None:
             self._docked_prompt.queue_input(message)
         elif self._async_prompt_session is not None:
             self._async_prompt_session.queue_input(message)
-    
+
     def get_queued_input(self) -> Optional[str]:
         """Get queued input if any."""
         if self._docked_prompt is not None:
@@ -1761,40 +1767,41 @@ class InputOutput:
         if self._async_prompt_session is not None:
             return self._async_prompt_session.get_queued_input()
         return None
-    
+
     def set_footer_mode(self, mode: str):
         """Set the footer mode."""
         valid_modes = {"task_running", "composer_empty", "composer_has_draft"}
         if mode in valid_modes:
             self.status_data["footer_mode"] = mode
-    
+
     def set_task_running(self, running: bool):
         """Update task running state in status bar."""
         self.status_data["is_task_running"] = running
         self.status_data["footer_mode"] = "task_running" if running else "composer_empty"
-    
+
     def set_draft_status(self, has_draft: bool):
         """Update draft status in status bar."""
         self.status_data["has_draft"] = has_draft
         self.status_data["footer_mode"] = "composer_has_draft" if has_draft else "composer_empty"
-    
+
     def toast(self, message: str, duration: float = 5.0, topic: str = None):
         """Show a toast notification immediately.
-        
-        Note: duration and topic are kept for API compatibility but 
+
+        Note: duration and topic are kept for API compatibility but
         toasts are displayed immediately and not tracked for expiration.
         """
         # Store for potential UI integration (dashboard, etc.)
         self.toast_manager.toast(message, duration, topic)
-        
+
         # Render immediately to console (one-shot, no cleanup needed)
         try:
             from rich.panel import Panel
+
             toast_panel = Panel(
                 message,
                 title="🔔 Notification",
                 border_style="blue",
-                width=min(80, self.console.width - 4) if self.console.width else 80
+                width=min(80, self.console.width - 4) if self.console.width else 80,
             )
             self.console.print(toast_panel)
         except Exception:
@@ -1821,35 +1828,37 @@ AiderPromptSession = AsyncAiderPromptSession
 class ToastManager:
     """
     Manager for temporary toast notifications.
-    
+
     Backward compatibility class for tests and external integrations.
     """
-    
+
     def __init__(self):
         self._toasts = []
         self._lock = threading.Lock()
-    
+
     def toast(self, message: str, duration: float = 5.0, topic: str = None):
         """Add a toast message with optional topic for grouping."""
         with self._lock:
             # Remove existing toast with same topic
             if topic:
-                self._toasts = [(msg, dur, exp, t) for msg, dur, exp, t in self._toasts if t != topic]
+                self._toasts = [
+                    (msg, dur, exp, t) for msg, dur, exp, t in self._toasts if t != topic
+                ]
             # Add new toast
             expiration = time.time() + duration
             self._toasts.append((message, duration, expiration, topic))
-    
+
     def get_active(self) -> List[str]:
         """Get all active (non-expired) toast messages."""
         self._cleanup_expired()
         with self._lock:
             return [msg for msg, _, _, _ in self._toasts]
-    
+
     def clear_topic(self, topic: str):
         """Clear all toasts with the given topic."""
         with self._lock:
             self._toasts = [(msg, dur, exp, t) for msg, dur, exp, t in self._toasts if t != topic]
-    
+
     def _cleanup_expired(self):
         """Remove expired toasts."""
         now = time.time()

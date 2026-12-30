@@ -33,28 +33,28 @@ class MiscCommandsMixin:
     def cmd_cost(self, args):
         "Show session cost summary and budget status"
         # Get cost from coder
-        total_cost = getattr(self.coder, 'total_cost', 0.0)
-        
+        total_cost = getattr(self.coder, "total_cost", 0.0)
+
         # Get budget from multiple possible sources
         budget = None
         # Try cost_tracker first (most accurate source)
-        if hasattr(self.coder, 'tool_router') and hasattr(self.coder.tool_router, 'cost_tracker'):
+        if hasattr(self.coder, "tool_router") and hasattr(self.coder.tool_router, "cost_tracker"):
             budget = self.coder.tool_router.cost_tracker.max_budget
         # Fall back to SessionRuntime
-        elif hasattr(self.coder, 'runtime') and hasattr(self.coder.runtime, 'max_budget'):
+        elif hasattr(self.coder, "runtime") and hasattr(self.coder.runtime, "max_budget"):
             budget = self.coder.runtime.max_budget
-        
+
         self.io.tool_output("Session Cost Summary")
         self.io.tool_output("=" * 40)
-        
+
         # Current cost
         self.io.tool_output(f"Current session cost: ${total_cost:.4f}")
-        
+
         # Budget status
         if budget and budget > 0:
             pct = (total_cost / budget) * 100
             self.io.tool_output(f"Budget: ${budget:.2f} ({pct:.1f}% used)")
-            
+
             if pct >= 100:
                 self.io.tool_error("BUDGET EXCEEDED")
             elif pct >= 90:
@@ -63,18 +63,18 @@ class MiscCommandsMixin:
                 self.io.tool_warning("Budget 75% used")
         else:
             self.io.tool_output("Budget: No limit set (use --budget to set)")
-        
+
         # Token usage
-        tokens_sent = getattr(self.coder, 'total_tokens_sent', 0)
-        tokens_received = getattr(self.coder, 'total_tokens_received', 0)
+        tokens_sent = getattr(self.coder, "total_tokens_sent", 0)
+        tokens_received = getattr(self.coder, "total_tokens_received", 0)
         if tokens_sent or tokens_received:
             self.io.tool_output(f"\nTokens sent:     {tokens_sent:,}")
             self.io.tool_output(f"Tokens received: {tokens_received:,}")
             self.io.tool_output(f"Total tokens:    {tokens_sent + tokens_received:,}")
-        
+
         # Cache stats if available
-        cache_hits = getattr(self.coder, 'total_cache_hit_tokens', 0)
-        cache_writes = getattr(self.coder, 'total_cache_write_tokens', 0)
+        cache_hits = getattr(self.coder, "total_cache_hit_tokens", 0)
+        cache_writes = getattr(self.coder, "total_cache_write_tokens", 0)
         if cache_hits or cache_writes:
             self.io.tool_output(f"\nCache hits:   {cache_hits:,}")
             self.io.tool_output(f"Cache writes: {cache_writes:,}")
@@ -312,7 +312,7 @@ class MiscCommandsMixin:
         "Copy the last assistant response to clipboard"
         try:
             messages = self.coder.done_messages + self.coder.cur_messages
-            
+
             # Find last assistant message
             for msg in reversed(messages):
                 if msg.get("role") == "assistant":
@@ -321,11 +321,13 @@ class MiscCommandsMixin:
                         pyperclip.copy(content)
                         # Show preview of copied content
                         preview = content[:100] + "..." if len(content) > 100 else content
-                        self.io.tool_output(f"Copied last assistant message to clipboard. Preview: {preview}")
+                        self.io.tool_output(
+                            f"Copied last assistant message to clipboard. Preview: {preview}"
+                        )
                         return
-            
+
             self.io.tool_error("No assistant messages found to copy.")
-            
+
         except Exception as e:
             self.io.tool_error(f"Failed to copy to clipboard: {e}")
 
@@ -338,9 +340,12 @@ class MiscCommandsMixin:
             self.io.tool_output("  Commands:     https://aider.chat/docs/commands.html")
             self.io.tool_output("  FAQ:          https://aider.chat/docs/faq.html")
             self.io.tool_output("  Config:       https://aider.chat/docs/config.html")
-            self.io.tool_output("\nSearch online docs: https://aider.chat/docs/search.html?q=" + query.replace(' ', '+'))
+            self.io.tool_output(
+                "\nSearch online docs: https://aider.chat/docs/search.html?q="
+                + query.replace(" ", "+")
+            )
             return
-        
+
         # Try to provide contextual help
         topics = {
             "commit": "Use /commit to commit changes, /undo to undo last commit",
@@ -352,39 +357,41 @@ class MiscCommandsMixin:
             "test": "Use /test <command> to run tests",
             "lint": "Use /lint to check and fix code style",
         }
-        
+
         query_lower = query.lower()
         for topic, help_text in topics.items():
             if topic in query_lower:
                 self.io.tool_output(f"Help: {help_text}")
                 return
-        
+
         self.io.tool_output(f"No direct help for '{query}'.")
-        self.io.tool_output(f"Search docs: https://aider.chat/docs/search.html?q={query.replace(' ', '+')}")
+        self.io.tool_output(
+            f"Search docs: https://aider.chat/docs/search.html?q={query.replace(' ', '+')}"
+        )
 
     def cmd_stats(self, args):
         "Show session statistics and usage summary"
-        
+
         self.io.tool_output("Session Statistics")
         self.io.tool_output("=" * 40)
-        
+
         # Token stats
-        sent = getattr(self.coder, 'total_tokens_sent', 0)
-        received = getattr(self.coder, 'total_tokens_received', 0)
+        sent = getattr(self.coder, "total_tokens_sent", 0)
+        received = getattr(self.coder, "total_tokens_received", 0)
         total = sent + received
-        
+
         self.io.tool_output("Tokens:")
         self.io.tool_output(f"  Sent:     {sent:,}")
         self.io.tool_output(f"  Received: {received:,}")
         self.io.tool_output(f"  Total:    {total:,}")
-        
+
         # Cost
-        cost = getattr(self.coder, 'total_cost', 0.0)
+        cost = getattr(self.coder, "total_cost", 0.0)
         self.io.tool_output(f"\nCost: ${cost:.4f}")
-        
+
         # Cache stats
-        cache_hits = getattr(self.coder, 'total_cache_hit_tokens', 0)
-        cache_writes = getattr(self.coder, 'total_cache_write_tokens', 0)
+        cache_hits = getattr(self.coder, "total_cache_hit_tokens", 0)
+        cache_writes = getattr(self.coder, "total_cache_write_tokens", 0)
         if cache_hits or cache_writes:
             self.io.tool_output("\nCache:")
             self.io.tool_output(f"  Hits:  {cache_hits:,}")
@@ -392,7 +399,7 @@ class MiscCommandsMixin:
             if cache_hits + cache_writes > 0:
                 hit_rate = cache_hits / (cache_hits + cache_writes) * 100
                 self.io.tool_output(f"  Hit rate: {hit_rate:.1f}%")
-        
+
         # Messages
         messages = self.coder.done_messages + self.coder.cur_messages
         user_msgs = sum(1 for m in messages if m.get("role") == "user")
@@ -401,7 +408,7 @@ class MiscCommandsMixin:
         self.io.tool_output(f"  User:      {user_msgs}")
         self.io.tool_output(f"  Assistant: {assistant_msgs}")
         self.io.tool_output(f"  Total:     {len(messages)}")
-        
+
         # Files
         files = len(self.coder.get_inchat_relative_files())
         ro_files = len(self.coder.abs_read_only_fnames)
@@ -419,38 +426,38 @@ class MiscCommandsMixin:
 ''',
             "class": '''class ClassName:
     """Description of class."""
-    
+
     def __init__(self):
         pass
 ''',
             "test": '''def test_something():
     """Test description."""
     # Arrange
-    
+
     # Act
-    
+
     # Assert
     pass
 ''',
-            "main": '''if __name__ == "__main__":
+            "main": """if __name__ == "__main__":
     pass
-''',
-            "try": '''try:
+""",
+            "try": """try:
     pass
 except Exception as e:
     pass
-''',
+""",
         }
-        
+
         args_clean = args.strip().lower()
-        
+
         if not args_clean or args_clean == "list":
             self.io.tool_output("Available templates:")
             for name in templates:
                 self.io.tool_output(f"  {name}")
             self.io.tool_output("\nUsage: /template <name>")
             return
-        
+
         if args_clean in templates:
             template = templates[args_clean]
             try:
@@ -468,7 +475,7 @@ except Exception as e:
     def cmd_notify(self, args):
         "Send desktop notification when aider finishes"
         args_clean = args.strip().lower()
-        
+
         if args_clean == "on":
             self.coder._notify_enabled = True
             self.io.tool_output("Notifications enabled.")
@@ -479,30 +486,31 @@ except Exception as e:
             self._send_notification("Test notification from aider")
             self.io.tool_output("Test notification sent.")
         else:
-            status = "enabled" if getattr(self.coder, '_notify_enabled', False) else "disabled"
+            status = "enabled" if getattr(self.coder, "_notify_enabled", False) else "disabled"
             self.io.tool_output(f"Notifications: {status}")
             self.io.tool_output("Usage: /notify [on|off|test]")
-    
+
     def _send_notification(self, message):
         """Send desktop notification if enabled"""
         try:
             import platform
+
             system = platform.system()
-            
+
             if system == "Darwin":  # macOS
                 import subprocess
-                subprocess.run([
-                    "osascript", "-e",
-                    f'display notification "{message}" with title "Aider"'
-                ])
+
+                subprocess.run(
+                    ["osascript", "-e", f'display notification "{message}" with title "Aider"']
+                )
             elif system == "Linux":
                 import subprocess
-                subprocess.run([
-                    "notify-send", "Aider", message
-                ])
+
+                subprocess.run(["notify-send", "Aider", message])
             elif system == "Windows":
                 try:
                     from win10toast import ToastNotifier
+
                     toaster = ToastNotifier()
                     toaster.show_toast("Aider", message, duration=5)
                 except ImportError:
@@ -516,24 +524,24 @@ except Exception as e:
         if not messages:
             self.io.tool_output("No activity recorded yet.")
             return
-        
+
         # Count actions by type
         user_msgs = sum(1 for m in messages if m.get("role") == "user")
         assistant_msgs = sum(1 for m in messages if m.get("role") == "assistant")
-        
+
         # Estimate edits from commit history
         edits = 0
-        if self.coder.repo and hasattr(self.coder, 'aider_commit_hashes'):
+        if self.coder.repo and hasattr(self.coder, "aider_commit_hashes"):
             edits = len(self.coder.aider_commit_hashes)
-        
+
         self.io.tool_output("Session Activity:")
         self.io.tool_output("-" * 40)
         self.io.tool_output(f"Messages sent:     {user_msgs}")
         self.io.tool_output(f"Responses:         {assistant_msgs}")
         self.io.tool_output(f"Aider commits:     {edits}")
-        
+
         # Show cost efficiency
-        cost = getattr(self.coder, 'total_cost', 0.0)
+        cost = getattr(self.coder, "total_cost", 0.0)
         if assistant_msgs > 0:
             cost_per_response = cost / assistant_msgs
             self.io.tool_output(f"Cost/response:     ${cost_per_response:.4f}")
@@ -542,35 +550,35 @@ except Exception as e:
         "Show detailed performance metrics"
         self.io.tool_output("Performance Metrics")
         self.io.tool_output("=" * 40)
-        
+
         # Token efficiency
-        sent = getattr(self.coder, 'total_tokens_sent', 0)
-        received = getattr(self.coder, 'total_tokens_received', 0)
-        cost = getattr(self.coder, 'total_cost', 0.0)
-        
+        sent = getattr(self.coder, "total_tokens_sent", 0)
+        received = getattr(self.coder, "total_tokens_received", 0)
+        cost = getattr(self.coder, "total_cost", 0.0)
+
         if sent > 0:
             ratio = received / sent if sent > 0 else 0
             self.io.tool_output(f"Token Ratio (out/in): {ratio:.2f}")
-        
+
         if received > 0 and cost > 0:
             cost_per_token = cost / received
             self.io.tool_output(f"Cost per output token: ${cost_per_token:.6f}")
-        
+
         # Messages per cost
         messages = self.coder.done_messages + self.coder.cur_messages
         assistant_msgs = sum(1 for m in messages if m.get("role") == "assistant")
         if assistant_msgs > 0 and cost > 0:
             cost_per_msg = cost / assistant_msgs
             self.io.tool_output(f"Cost per assistant msg: ${cost_per_msg:.4f}")
-        
+
         # Cache efficiency
-        cache_hits = getattr(self.coder, 'total_cache_hit_tokens', 0)
-        cache_writes = getattr(self.coder, 'total_cache_write_tokens', 0)
+        cache_hits = getattr(self.coder, "total_cache_hit_tokens", 0)
+        cache_writes = getattr(self.coder, "total_cache_write_tokens", 0)
         if cache_hits + cache_writes > 0:
             hit_rate = cache_hits / (cache_hits + cache_writes) * 100
             self.io.tool_output(f"\nCache hit rate: {hit_rate:.1f}%")
             self.io.tool_output(f"Cache savings: ~${cache_hits * 0.0000025:.4f}")  # Approximate
-        
+
         # File stats
         files = self.coder.get_inchat_relative_files()
         if files:
@@ -589,15 +597,15 @@ except Exception as e:
     def cmd_bookmark(self, args):
         "Bookmark important chat messages for later reference"
         args_clean = args.strip().lower()
-        
-        if not hasattr(self.coder, '_bookmarks'):
+
+        if not hasattr(self.coder, "_bookmarks"):
             self.coder._bookmarks = []
-        
+
         if args_clean.startswith("add "):
             # Bookmark by message index or last message
             idx_str = args[4:].strip()
             messages = self.coder.done_messages + self.coder.cur_messages
-            
+
             if idx_str == "last":
                 idx = len(messages) - 1
             else:
@@ -606,12 +614,13 @@ except Exception as e:
                 except ValueError:
                     self.io.tool_error("Usage: /bookmark add <number|last>")
                     return
-            
+
             if 0 <= idx < len(messages):
                 msg = messages[idx]
                 content = msg.get("content", "")[:100]
                 # Store message hash for stability instead of index
                 import hashlib
+
                 msg_hash = hashlib.md5(content.encode()).hexdigest()[:8]
                 self.coder._bookmarks.append((idx, msg_hash, msg.get("role", ""), content))
                 self.io.tool_output(f"Bookmarked message {idx}")
@@ -671,11 +680,12 @@ except Exception as e:
     def cmd_todo(self, args):
         "Manage TODO comments in code"
         import re
+
         args_clean = args.strip().lower()
-        
-        if not hasattr(self.coder, '_todo_items'):
+
+        if not hasattr(self.coder, "_todo_items"):
             self.coder._todo_items = []
-        
+
         if args_clean.startswith("add "):
             # Add manual TODO
             item = args[4:].strip()
@@ -684,30 +694,30 @@ except Exception as e:
         elif args_clean == "scan":
             # Scan files for TODO/FIXME comments
             todos = []
-            
+
             for rel_fname in self.coder.get_inchat_relative_files():
                 abs_fname = self.coder.abs_root_path(rel_fname)
                 try:
                     content = self.io.read_text(abs_fname)
                     if not content:
                         continue
-                    
-                    for i, line in enumerate(content.split('\n'), 1):
-                        match = re.search(r'(TODO|FIXME|XXX|HACK)[\s:]*(.*)', line, re.IGNORECASE)
+
+                    for i, line in enumerate(content.split("\n"), 1):
+                        match = re.search(r"(TODO|FIXME|XXX|HACK)[\s:]*(.*)", line, re.IGNORECASE)
                         if match:
                             tag = match.group(1).upper()
                             text = match.group(2).strip()
                             todos.append((rel_fname, i, tag, text))
                 except Exception:
                     pass
-            
+
             # Add scanned items to list (avoid duplicates)
             existing = {item[0] for item in self.coder._todo_items}
             for fname, line, tag, text in todos:
                 key = f"{fname}:{line} {text}"
                 if key not in existing:
                     self.coder._todo_items.append((f"[{tag}] {fname}:{line} {text}", "scan"))
-            
+
             if todos:
                 self.io.tool_output(f"Found and added {len(todos)} TODO/FIXME item(s)")
             else:
@@ -752,14 +762,14 @@ except Exception as e:
         "Track time spent on the current task"
         import time
         from datetime import timedelta
-        
+
         args_clean = args.strip().lower()
-        
+
         # Initialize timer if not exists
-        if not hasattr(self.coder, '_timer_start'):
+        if not hasattr(self.coder, "_timer_start"):
             self.coder._timer_start = None
             self.coder._timer_sessions = []
-        
+
         if args_clean == "start":
             self.coder._timer_start = time.time()
             self.io.tool_output("Timer started.")
@@ -788,43 +798,43 @@ except Exception as e:
             self.io.tool_output("  /timer stop   - Stop and record session")
             self.io.tool_output("  /timer total  - Show total time")
             self.io.tool_output("  /timer reset  - Reset all timers")
-            
+
             # Show current status
             if self.coder._timer_start:
                 current = time.time() - self.coder._timer_start
                 self.io.tool_output(f"\nCurrent session: {timedelta(seconds=int(current))}")
-            total = sum(getattr(self.coder, '_timer_sessions', []))
+            total = sum(getattr(self.coder, "_timer_sessions", []))
             if total > 0:
                 self.io.tool_output(f"Recorded time: {timedelta(seconds=int(total))}")
 
     def cmd_pr(self, args):
         "Create a pull request template with current context"
-        
+
         title = args.strip() or "PR: (describe changes)"
-        
+
         lines = [f"# {title}\n"]
         lines.append("\n## Summary\n")
         lines.append("(brief description of changes)\n")
-        
+
         lines.append("\n## Changes Made\n")
         for fname in sorted(self.coder.get_inchat_relative_files()):
             lines.append(f"- Modified `{fname}`\n")
-        
+
         lines.append("\n## Testing\n")
         lines.append("- [ ] Unit tests pass\n")
         lines.append("- [ ] Manual testing completed\n")
         lines.append("- [ ] No regressions introduced\n")
-        
+
         lines.append("\n## Checklist\n")
         lines.append("- [ ] Code follows project style\n")
         lines.append("- [ ] Documentation updated (if needed)\n")
         lines.append("- [ ] Self-review completed\n")
-        
+
         lines.append("\n## Related Issues\n")
         lines.append("Closes #(issue number)\n")
-        
+
         report = "".join(lines)
-        
+
         try:
             pyperclip.copy(report)
             self.io.tool_output("PR template copied to clipboard!")
@@ -834,14 +844,14 @@ except Exception as e:
 
     def cmd_issue(self, args):
         "Create a GitHub issue template with current context"
-        
+
         title = args.strip() or "Issue: (describe the problem)"
-        
+
         lines = [f"# {title}\n"]
         lines.append("\n## Environment\n")
         lines.append(f"- Model: {self.coder.main_model.name}\n")
         lines.append(f"- Edit format: {self.coder.edit_format}\n")
-        
+
         # Git info
         if self.coder.repo:
             branch = self.coder.repo.get_branch_name() or "unknown"
@@ -858,30 +868,30 @@ except Exception as e:
                         repo_path = remote_url.replace("git@github.com:", "")
                     else:
                         repo_path = None
-                    
+
                     if repo_path:
                         lines.append(f"- Repository: {repo_path}\n")
             except Exception:
                 pass
-        
+
         lines.append("\n## Files in Chat\n")
         for fname in sorted(self.coder.get_inchat_relative_files()):
             lines.append(f"- {fname}\n")
-        
+
         lines.append("\n## Description\n")
         lines.append("(describe your issue here)\n")
-        
+
         lines.append("\n## Steps to Reproduce\n")
         lines.append("1. \n2. \n3. \n")
-        
+
         lines.append("\n## Expected Behavior\n")
         lines.append("(what did you expect?)\n")
-        
+
         lines.append("\n## Actual Behavior\n")
         lines.append("(what happened instead?)\n")
-        
+
         report = "".join(lines)
-        
+
         try:
             pyperclip.copy(report)
             self.io.tool_output("Issue template copied to clipboard!")
@@ -891,7 +901,9 @@ except Exception as e:
                     if "github.com" in remote_url:
                         remote_url = remote_url.replace(".git", "")
                         if remote_url.startswith("git@github.com:"):
-                            remote_url = remote_url.replace("git@github.com:", "https://github.com/")
+                            remote_url = remote_url.replace(
+                                "git@github.com:", "https://github.com/"
+                            )
                         self.io.tool_output(f"Paste into: {remote_url}/issues/new")
                         return
                 except Exception:
@@ -904,17 +916,20 @@ except Exception as e:
     def cmd_bug(self, args):
         "Create a bug report template with current context"
         from datetime import datetime
-        
+
         lines = ["# Aider Bug Report\n"]
         lines.append(f"Date: {datetime.now().isoformat()}\n")
-        lines.append(f"Aider Version: {self.coder.__version__ if hasattr(self.coder, '__version__') else 'unknown'}\n")
+        lines.append(
+            "Aider Version:"
+            f" {self.coder.__version__ if hasattr(self.coder, '__version__') else 'unknown'}\n"
+        )
         lines.append(f"Model: {self.coder.main_model.name}\n")
         lines.append("\n## Description\n")
         lines.append(f"{args or 'Describe the issue here...'}\n")
         lines.append("\n## Files in Chat\n")
         for fname in sorted(self.coder.get_inchat_relative_files()):
             lines.append(f"- {fname}\n")
-        
+
         lines.append("\n## Recent Chat History\n")
         lines.append("```\n")
         messages = self.coder.done_messages + self.coder.cur_messages
@@ -924,9 +939,9 @@ except Exception as e:
             if role != "system":
                 lines.append(f"{role}: {content}\n")
         lines.append("```\n")
-        
+
         report = "".join(lines)
-        
+
         try:
             pyperclip.copy(report)
             self.io.tool_output("Bug report template copied to clipboard!")

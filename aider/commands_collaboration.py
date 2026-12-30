@@ -2,7 +2,6 @@ import re
 
 from aider.async_utils import run_async_safely
 
-
 _run_async_safely = run_async_safely
 
 

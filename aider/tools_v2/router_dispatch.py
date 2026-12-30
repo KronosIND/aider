@@ -68,7 +68,9 @@ class RouterDispatchMixin:
         self._log_result(result)
         return result
 
-    def _record_execution_result(self, tool_name: str, result: ToolExecutionResult) -> ToolExecutionResult:
+    def _record_execution_result(
+        self, tool_name: str, result: ToolExecutionResult
+    ) -> ToolExecutionResult:
         """Log, persist, and emit UI completion for a local tool execution result."""
         self._log_result(result)
         self.execution_history.append(result)

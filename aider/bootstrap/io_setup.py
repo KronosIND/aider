@@ -11,6 +11,8 @@ from pathlib import Path
 
 from aider.bootstrap.launch import (
     should_background_semantic_index as launch_should_background_semantic_index,
+)
+from aider.bootstrap.launch import (
     should_preload_imports as launch_should_preload_imports,
 )
 
@@ -18,16 +20,16 @@ from aider.bootstrap.launch import (
 def setup_io_with_error_handling(args, input=None, output=None, io_cls=None):
     """
     Setup InputOutput with proper error handling.
-    
+
     This function handles Unicode encoding errors gracefully by
     falling back to non-pretty mode if the terminal doesn't support
     the full Unicode output.
-    
+
     Args:
         args: Parsed command line arguments
         input: Optional input stream override
         output: Optional output stream override
-        
+
     Returns:
         InputOutput instance, or int error code on failure
     """
@@ -40,7 +42,7 @@ def setup_io_with_error_handling(args, input=None, output=None, io_cls=None):
 
     try:
         editing_mode = EditingMode.VI if args.vim else EditingMode.EMACS
-        
+
         io = io_cls(
             args.pretty,
             args.yes_always,
@@ -69,10 +71,10 @@ def setup_io_with_error_handling(args, input=None, output=None, io_cls=None):
             notifications_command=args.notifications_command,
             enable_dashboard=args.dashboard,
         )
-        
+
         io.rule()
         return io
-        
+
     except UnicodeEncodeError as err:
         if not args.pretty:
             raise err
@@ -91,7 +93,7 @@ def setup_io_with_error_handling(args, input=None, output=None, io_cls=None):
 def resolve_file_arguments(args, io=None, git_root=None):
     """
     Resolve file arguments from command line and args.
-    
+
     Returns:
         tuple: (fnames, read_only_fnames, git_dname, error_code) resolved file paths
     """
@@ -117,7 +119,8 @@ def resolve_file_arguments(args, io=None, git_root=None):
         if not good:
             if io:
                 io.tool_output(
-                    "Provide either a single directory of a git repo, or a list of one or more files."
+                    "Provide either a single directory of a git repo, or a list of one or more"
+                    " files."
                 )
             return None, None, None, 1
 
@@ -139,7 +142,7 @@ def format_and_log_settings(parser, args, io):
     """
     Format and display settings if verbose mode is enabled.
     Also logs the command line (scrubbed of sensitive info).
-    
+
     Args:
         parser: The argument parser
         args: Parsed arguments
@@ -151,7 +154,7 @@ def format_and_log_settings(parser, args, io):
     if args.verbose:
         show = format_settings(parser, args)
         io.tool_output(show)
-    
+
     # Log command line (scrubbed)
     cmd_line = " ".join(sys.argv)
     cmd_line = scrub_sensitive_info(args, cmd_line)

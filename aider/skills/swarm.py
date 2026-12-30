@@ -2,8 +2,9 @@ import asyncio
 import uuid
 from typing import List, Optional
 
-from .base import Skill, SkillContext, SkillResult
 from aider.coders.coder_factory import create_coder
+
+from .base import Skill, SkillContext, SkillResult
 
 
 class SwarmSkill(Skill):

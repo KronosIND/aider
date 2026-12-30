@@ -135,7 +135,8 @@ class LiteLLMExceptions:
                 return ExInfo(
                     "AuthenticationError",
                     False,
-                    "Google API key invalid. Set GEMINI_API_KEY or GOOGLE_API_KEY environment variable.",
+                    "Google API key invalid. Set GEMINI_API_KEY or GOOGLE_API_KEY environment"
+                    " variable.",
                 )
             if "openrouter" in err_str:
                 return ExInfo(
@@ -147,12 +148,12 @@ class LiteLLMExceptions:
         return self.exceptions.get(ex.__class__, ExInfo(None, None, None))
 
     # Pre-compile regex for performance
-    _RETRY_AFTER_RE = re.compile(r'retry[_-]?after[:\s]*(\d+)', re.IGNORECASE)
+    _RETRY_AFTER_RE = re.compile(r"retry[_-]?after[:\s]*(\d+)", re.IGNORECASE)
 
     def get_rate_limit_help(self, err_str: str) -> str:
         """Get provider-specific help for rate limit errors."""
         err_lower = err_str.lower()
-        
+
         # Extract retry-after if available
         retry_match = self._RETRY_AFTER_RE.search(err_str)
         if retry_match:
@@ -162,15 +163,20 @@ class LiteLLMExceptions:
             else:
                 mins = seconds // 60
                 return f"Rate limit: Retry after {mins}m {seconds % 60}s"
-        
+
         # Provider-specific guidance
         if "openrouter" in err_lower:
-            return "OpenRouter rate limit. Try: 1) Add credits, 2) Wait 1min, 3) Check limits at openrouter.ai"
+            return (
+                "OpenRouter rate limit. Try: 1) Add credits, 2) Wait 1min, 3) Check limits at"
+                " openrouter.ai"
+            )
         if "anthropic" in err_lower or "claude" in err_lower:
-            return "Anthropic rate limit. Try: 1) Wait 1min, 2) Check limits at console.anthropic.com"
+            return (
+                "Anthropic rate limit. Try: 1) Wait 1min, 2) Check limits at console.anthropic.com"
+            )
         if "openai" in err_lower:
             return "OpenAI rate limit. Try: 1) Wait 1min, 2) Check usage at platform.openai.com"
         if "gemini" in err_lower or "google" in err_lower:
             return "Google rate limit. Try: 1) Wait 1min, 2) Check quotas at ai.google.dev"
-        
+
         return "Rate limit hit. Waiting before retry..."

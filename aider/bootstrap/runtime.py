@@ -165,8 +165,8 @@ def dispatch_session_mode(args, io, coder, analytics):
         return True, None
 
     if args.acp:
-        from aider.editor_protocol.agent import ACP_AVAILABLE, run_acp_mode
         from aider.async_utils import run_async_safely
+        from aider.editor_protocol.agent import ACP_AVAILABLE, run_acp_mode
 
         if not ACP_AVAILABLE:
             io.tool_error("ACP mode requires 'agent-client-protocol' package.")
@@ -217,6 +217,7 @@ def dispatch_session_mode(args, io, coder, analytics):
 def run_interactive_session(args, io, coder, analytics, hooks_manager):
     """Run the main interactive coder loop including mode switches."""
     from aider.commands import SwitchCoder
+
     analytics.event(
         "cli session",
         main_model=coder.main_model,
@@ -260,10 +261,11 @@ def run_interactive_session(args, io, coder, analytics, hooks_manager):
 async def run_interactive_session_async(args, io, coder, analytics, hooks_manager):
     """
     Async version of run_interactive_session.
-    
+
     Enables non-blocking prompt input during generation (Option B).
     """
     from aider.commands import SwitchCoder
+
     analytics.event(
         "cli session",
         main_model=coder.main_model,

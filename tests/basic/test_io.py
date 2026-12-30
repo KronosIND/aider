@@ -49,16 +49,14 @@ class TestInputOutput(unittest.TestCase):
 
     def test_get_prompt_toolbar_combines_status_and_input_hints(self):
         io = InputOutput(pretty=False, fancy_input=False, multiline_mode=False)
-        io.status_data.update(
-            {
-                "mode": "AUTO",
-                "phase": "Planning",
-                "cost": 1.25,
-                "percentage": 25.0,
-                "agents": 2,
-                "hint": "Use /help",
-            }
-        )
+        io.status_data.update({
+            "mode": "AUTO",
+            "phase": "Planning",
+            "cost": 1.25,
+            "percentage": 25.0,
+            "agents": 2,
+            "hint": "Use /help",
+        })
 
         toolbar = io._get_bottom_toolbar()
         toolbar_text = str(toolbar)
@@ -575,13 +573,11 @@ class TestInputOutputFormatFiles(unittest.TestCase):
         # output = "\n".join(read_only_files + editable_files) + "\n"
 
         # Correct expected output based on implementation:
-        expected_output_lines = sorted(
-            [
-                "ro_file.txt (read only)",
-                "file1.txt",
-                "file[markup].txt",
-            ]
-        )
+        expected_output_lines = sorted([
+            "ro_file.txt (read only)",
+            "file1.txt",
+            "file[markup].txt",
+        ])
         expected_output = "\n".join(expected_output_lines) + "\n"
 
         actual_output = io.format_files_for_input(rel_fnames, rel_read_only_fnames)

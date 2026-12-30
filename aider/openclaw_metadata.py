@@ -12,7 +12,6 @@ import subprocess
 import time
 from pathlib import Path
 
-
 DEFAULT_OPENCLAW_CONTEXT = 200000
 
 

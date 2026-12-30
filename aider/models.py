@@ -1047,32 +1047,34 @@ class Model(ModelSettings):
                 if is_openclaw_model:
                     if self.verbose:
                         print(f"OpenClawModel failed: {e}", file=sys.stderr)
-                    
-                    # If we're in a test environment or non-interactive mode, 
+
+                    # If we're in a test environment or non-interactive mode,
                     # fallback to a safe standard model name that litellm understands
                     # to prevent BadRequestError for unknown provider.
                     if os.environ.get("PYTEST_CURRENT_TEST") or not sys.stdin.isatty():
                         if self.verbose:
-                            print("Test environment detected, returning mock response to avoid auth issues", file=sys.stderr)
-                        
+                            print(
+                                "Test environment detected, returning mock response to avoid auth"
+                                " issues",
+                                file=sys.stderr,
+                            )
+
                         # Return a mock response that litellm/aider expects
                         from types import SimpleNamespace
+
                         mock_res = SimpleNamespace(
                             choices=[
                                 SimpleNamespace(
                                     message=SimpleNamespace(
-                                        content="Mock response for test fallback",
-                                        role="assistant"
+                                        content="Mock response for test fallback", role="assistant"
                                     ),
                                     finish_reason="stop",
-                                    index=0
+                                    index=0,
                                 )
                             ],
                             usage=SimpleNamespace(
-                                completion_tokens=10,
-                                prompt_tokens=10,
-                                total_tokens=20
-                            )
+                                completion_tokens=10, prompt_tokens=10, total_tokens=20
+                            ),
                         )
                         return None, mock_res
                     else:
@@ -1259,28 +1261,30 @@ def _warn_if_expensive_model(io, model):
     # Get cost per token (default to 0 if not available)
     input_cost = model.info.get("input_cost_per_token", 0) or 0
     output_cost = model.info.get("output_cost_per_token", 0) or 0
-    
+
     # Calculate cost per 1K tokens
     input_cost_1k = input_cost * 1000
     output_cost_1k = output_cost * 1000
-    
+
     # Define thresholds for warnings
-    EXPENSIVE_INPUT = 0.010   # $10 per 1M tokens = $0.01 per 1K
+    EXPENSIVE_INPUT = 0.010  # $10 per 1M tokens = $0.01 per 1K
     EXPENSIVE_OUTPUT = 0.030  # $30 per 1M tokens = $0.03 per 1K
-    VERY_EXPENSIVE = 0.050    # $50 per 1M tokens
-    
+    VERY_EXPENSIVE = 0.050  # $50 per 1M tokens
+
     if input_cost_1k >= VERY_EXPENSIVE or output_cost_1k >= VERY_EXPENSIVE:
         io.tool_warning(f"⚠️  Expensive model selected: {model.name}")
         io.tool_warning(f"   Input:  ${input_cost_1k:.2f} per 1K tokens")
         io.tool_warning(f"   Output: ${output_cost_1k:.2f} per 1K tokens")
         io.tool_output("   Use --budget to set a spending limit")
     elif input_cost_1k >= EXPENSIVE_INPUT or output_cost_1k >= EXPENSIVE_OUTPUT:
-        io.tool_warning(f"💰 Note: {model.name} costs ${input_cost_1k:.2f}-${output_cost_1k:.2f} per 1K tokens")
+        io.tool_warning(
+            f"💰 Note: {model.name} costs ${input_cost_1k:.2f}-${output_cost_1k:.2f} per 1K tokens"
+        )
 
 
 def sanity_check_models(io, main_model):
     problem_main = sanity_check_model(io, main_model)
-    
+
     # Warn about expensive models (for main model only)
     _warn_if_expensive_model(io, main_model)
 

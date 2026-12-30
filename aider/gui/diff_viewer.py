@@ -1,15 +1,17 @@
 """
 High-Fidelity TUI Diff Reviewer for Aider.
 
-This module provides an interactive terminal interface for reviewing 
+This module provides an interactive terminal interface for reviewing
 code changes before they are applied to the filesystem.
 """
 
 import difflib
+
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
+
 
 class InteractiveDiffViewer:
     """
@@ -24,13 +26,12 @@ class InteractiveDiffViewer:
         """Display a beautiful diff of the changes."""
         old_lines = old_content.splitlines()
         new_lines = new_content.splitlines()
-        
-        diff = list(difflib.unified_diff(
-            old_lines, new_lines, 
-            fromfile=f"a/{filename}", 
-            tofile=f"b/{filename}",
-            lineterm=""
-        ))
+
+        diff = list(
+            difflib.unified_diff(
+                old_lines, new_lines, fromfile=f"a/{filename}", tofile=f"b/{filename}", lineterm=""
+            )
+        )
 
         if not diff:
             self.io.tool_output(f"No changes detected in {filename}")
@@ -50,7 +51,7 @@ class InteractiveDiffViewer:
                 style = "cyan"
             else:
                 style = "white"
-            
+
             # Simplified line numbering for the TUI
             table.add_row("", Text(line, style=style))
 
@@ -62,17 +63,20 @@ class InteractiveDiffViewer:
         Returns: "accept", "reject", "edit", or "quit"
         """
         self.console.print(f"\n[bold yellow]Reviewing {filename}[/bold yellow]")
-        self.console.print("[bold cyan](a)[/bold cyan] Accept  [bold red](r)[/bold red] Reject  [bold yellow](e)[/bold yellow] Edit  [bold magenta](q)[/bold magenta] Quit")
-        
+        self.console.print(
+            "[bold cyan](a)[/bold cyan] Accept  [bold red](r)[/bold red] Reject "
+            " [bold yellow](e)[/bold yellow] Edit  [bold magenta](q)[/bold magenta] Quit"
+        )
+
         while True:
             choice = input("Choice [a/r/e/q]: ").lower().strip()
-            if choice in ('a', 'accept'):
+            if choice in ("a", "accept"):
                 return "accept"
-            if choice in ('r', 'reject'):
+            if choice in ("r", "reject"):
                 return "reject"
-            if choice in ('e', 'edit'):
+            if choice in ("e", "edit"):
                 return "edit"
-            if choice in ('q', 'quit'):
+            if choice in ("q", "quit"):
                 return "quit"
             self.console.print("Invalid choice. Please select [a/r/e/q].")
 

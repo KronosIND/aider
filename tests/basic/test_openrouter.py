@@ -21,14 +21,12 @@ def test_openrouter_get_model_info_from_cache(monkeypatch, tmp_path):
     downloaded (and locally cached) models JSON payload.
     """
     payload = {
-        "data": [
-            {
-                "id": "mistralai/mistral-medium-3",
-                "context_length": 32768,
-                "pricing": {"prompt": "100", "completion": "200"},
-                "top_provider": {"context_length": 32768},
-            }
-        ]
+        "data": [{
+            "id": "mistralai/mistral-medium-3",
+            "context_length": 32768,
+            "pricing": {"prompt": "100", "completion": "200"},
+            "top_provider": {"context_length": 32768},
+        }]
     }
 
     # Fake out the network call and the HOME directory used for the cache file

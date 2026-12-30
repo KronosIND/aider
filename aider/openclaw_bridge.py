@@ -663,9 +663,7 @@ class OpenClawBridge:
             # A single script named *_<action>, e.g. `comfyui status` -> comfy_status.py.
             # Ambiguous matches are ignored.
             suffixed = sorted(
-                p
-                for ext in ("py", "sh")
-                for p in scripts_dir.glob(f"*_{action_us}.{ext}")
+                p for ext in ("py", "sh") for p in scripts_dir.glob(f"*_{action_us}.{ext}")
             )
             if len(suffixed) == 1:
                 candidates.append(suffixed[0])

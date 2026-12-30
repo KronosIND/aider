@@ -1,4 +1,5 @@
 """A2A-enabled agent mixin."""
+
 import asyncio
 import logging
 import uuid

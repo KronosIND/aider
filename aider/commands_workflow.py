@@ -49,7 +49,7 @@ class WorkflowCommandsMixin:
         # Track results for summary
         results = {"clean": 0, "errors": 0, "fixed": 0, "skipped": 0}
         lint_coder = None
-        
+
         for fname in fnames:
             rel_fname = self.coder.get_rel_fname(fname)
             try:
@@ -68,11 +68,11 @@ class WorkflowCommandsMixin:
             self.io.tool_output(f"\nLint errors in {rel_fname}:")
             self.io.tool_output("-" * 40)
             self.io.tool_output(errors)
-            
+
             # Estimate error count (rough heuristic)
-            error_lines = [ln for ln in errors.split('\n') if ln.strip() and not ln.startswith(' ')]
+            error_lines = [ln for ln in errors.split("\n") if ln.strip() and not ln.startswith(" ")]
             self.io.tool_output(f"\nFound {len(error_lines)} issue(s)")
-            
+
             if not self.io.confirm_ask(f"Fix lint errors in {rel_fname}?", default="y"):
                 results["skipped"] += 1
                 continue
@@ -91,16 +91,16 @@ class WorkflowCommandsMixin:
             lint_coder.run(errors)
             lint_coder.abs_fnames = set()
             results["fixed"] += 1
-        
+
         # Summary
         self.io.tool_output("\n" + "=" * 40)
         self.io.tool_output("Lint Summary:")
         self.io.tool_output(f"  Clean: {results['clean']} files")
-        if results['errors'] > 0:
+        if results["errors"] > 0:
             self.io.tool_output(f"  With errors: {results['errors']} files")
-        if results['fixed'] > 0:
+        if results["fixed"] > 0:
             self.io.tool_output(f"  Fixed: {results['fixed']} files")
-        if results['skipped'] > 0:
+        if results["skipped"] > 0:
             self.io.tool_output(f"  Skipped: {results['skipped']} files")
 
         if lint_coder and self.coder.repo.is_dirty() and self.coder.auto_commits:
@@ -187,7 +187,7 @@ class WorkflowCommandsMixin:
                 self.io.tool_output(f"  {fpath}")
             if len(changed_files_last_commit) > 5:
                 self.io.tool_output(f"  ... and {len(changed_files_last_commit) - 5} more")
-            
+
             if not self.io.confirm_ask(
                 f"Undo commit {last_commit_hash}: {last_commit_message}?",
                 default="n",
@@ -319,7 +319,7 @@ class WorkflowCommandsMixin:
         if not self.coder.repo:
             self.io.tool_error("No git repository found. Hooks can only be installed in git repos.")
             return
-        
+
         force = args.strip() == "--force"
         success, message = self.coder.repo.install_ai_comment_hook(force=force)
         if success:
@@ -332,7 +332,7 @@ class WorkflowCommandsMixin:
         if not self.coder.repo:
             self.io.tool_error("No git repository found.")
             return
-        
+
         success, message = self.coder.repo.remove_ai_comment_hook()
         if success:
             self.io.tool_output(message)
@@ -342,15 +342,15 @@ class WorkflowCommandsMixin:
     def cmd_blame(self, args):
         "Show git blame for a file (last N lines, default 10)"
         import shlex
-        
+
         if not self.coder.repo:
             self.io.tool_error("No git repository found.")
             return
-        
+
         parts = shlex.split(args.strip())
         n_lines = 10
         filename = None
-        
+
         # Parse arguments
         if len(parts) >= 2 and parts[0] == "-n":
             try:
@@ -361,51 +361,52 @@ class WorkflowCommandsMixin:
                 return
         elif parts:
             filename = parts[0]
-        
+
         if not filename:
             self.show_command_usage("/blame", error="Usage: /blame [-n N] <filename>")
             return
-        
+
         # Find the file in chat or repo
         abs_path = None
         for fname in self.coder.abs_fnames:
             if self.coder.get_rel_fname(fname) == filename or fname.endswith(filename):
                 abs_path = fname
                 break
-        
+
         if not abs_path:
             # Try as relative path
             abs_path = self.coder.abs_root_path(filename)
             if not Path(abs_path).exists():
                 self.io.tool_error(f"File not found: {filename}")
                 return
-        
+
         # Check if binary
         try:
-            with open(abs_path, 'rb') as f:
+            with open(abs_path, "rb") as f:
                 chunk = f.read(1024)
-                if b'\x00' in chunk:
+                if b"\x00" in chunk:
                     self.io.tool_error(f"Cannot show blame for binary file: {filename}")
                     return
         except Exception:
             pass
-        
+
         try:
             import subprocess
+
             result = subprocess.run(
                 ["git", "-C", self.coder.root, "blame", "-L", f"-{n_lines},", abs_path],
                 capture_output=True,
                 text=True,
-                encoding=self.io.encoding
+                encoding=self.io.encoding,
             )
-            
+
             if result.returncode == 0:
                 self.io.tool_output(f"Last {n_lines} lines of {filename}:")
                 self.io.tool_output("-" * 40)
                 self.io.tool_output(result.stdout)
             else:
                 self.io.tool_error(f"Could not get blame info: {result.stderr}")
-                
+
         except Exception as e:
             self.io.tool_error(f"Error: {e}")
 
@@ -414,60 +415,69 @@ class WorkflowCommandsMixin:
         if not self.coder.repo:
             self.io.tool_error("No git repository found.")
             return
-        
+
         import subprocess
+
         args_clean = args.strip().lower()
-        
+
         if args_clean == "list":
             # List checkpoints
             result = subprocess.run(
-                ["git", "-C", self.coder.root, "stash", "list"],
-                capture_output=True,
-                text=True
+                ["git", "-C", self.coder.root, "stash", "list"], capture_output=True, text=True
             )
             if result.returncode == 0 and result.stdout.strip():
                 self.io.tool_output("Checkpoints (stashes):")
                 self.io.tool_output("-" * 40)
-                for line in result.stdout.strip().split('\n')[:10]:
-                    if 'aider-checkpoint' in line:
+                for line in result.stdout.strip().split("\n")[:10]:
+                    if "aider-checkpoint" in line:
                         self.io.tool_output(line)
             else:
                 self.io.tool_output("No checkpoints found.")
             return
-        
+
         if args_clean.startswith("restore "):
             # Restore a checkpoint
             stash_ref = args[8:].strip()
             if not stash_ref.startswith("stash@{"):
                 stash_ref = f"stash@{{{stash_ref}}}"
-            
+
             result = subprocess.run(
                 ["git", "-C", self.coder.root, "stash", "pop", stash_ref],
                 capture_output=True,
-                text=True
+                text=True,
             )
             if result.returncode == 0:
                 self.io.tool_output(f"Restored checkpoint: {stash_ref}")
             else:
                 self.io.tool_error(f"Restore failed: {result.stderr}")
             return
-        
+
         # Create checkpoint
         message = args.strip() or f"Checkpoint at {datetime.now().strftime('%H:%M:%S')}"
-        
+
         try:
             result = subprocess.run(
-                ["git", "-C", self.coder.root, "stash", "push", "-m", f"aider-checkpoint: {message}"],
+                [
+                    "git",
+                    "-C",
+                    self.coder.root,
+                    "stash",
+                    "push",
+                    "-m",
+                    f"aider-checkpoint: {message}",
+                ],
                 capture_output=True,
-                text=True
+                text=True,
             )
-            
+
             if result.returncode == 0:
                 self.io.tool_output(f"Checkpoint created: {message}")
-                self.io.tool_output("Use '/checkpoint list' to see all, '/checkpoint restore <n>' to restore.")
+                self.io.tool_output(
+                    "Use '/checkpoint list' to see all, '/checkpoint restore <n>' to restore."
+                )
             else:
                 self.io.tool_error(f"Checkpoint failed: {result.stderr}")
-                
+
         except Exception as e:
             self.io.tool_error(f"Error: {e}")
 
@@ -476,49 +486,50 @@ class WorkflowCommandsMixin:
         if not self.coder.repo:
             self.io.tool_error("No git repository found.")
             return
-        
+
         try:
             # Check for merge markers
             import subprocess
+
             subprocess.run(
-                ["git", "-C", self.coder.root, "diff", "--check"],
-                capture_output=True,
-                text=True
+                ["git", "-C", self.coder.root, "diff", "--check"], capture_output=True, text=True
             )
-            
+
             # Search for conflict markers in files
             marker_result = subprocess.run(
                 ["grep", "-r", "<<<<<<<", "--include=*", self.coder.root],
                 capture_output=True,
-                text=True
+                text=True,
             )
-            
+
             if marker_result.returncode == 0 and marker_result.stdout:
                 self.io.tool_error("Merge conflicts detected!")
                 self.io.tool_output("\nFiles with conflicts:")
-                
+
                 conflict_files = set()
-                for line in marker_result.stdout.split('\n')[:20]:
-                    if ':' in line:
-                        fname = line.split(':')[0].replace(self.coder.root + '/', '')
+                for line in marker_result.stdout.split("\n")[:20]:
+                    if ":" in line:
+                        fname = line.split(":")[0].replace(self.coder.root + "/", "")
                         conflict_files.add(fname)
-                
+
                 for fname in conflict_files:
                     in_chat = "✓" if fname in self.coder.get_inchat_relative_files() else " "
                     self.io.tool_output(f"  [{in_chat}] {fname}")
-                
+
                 self.io.tool_output("\nResolution options:")
                 self.io.tool_output("  1. Edit files to resolve conflicts manually")
-                self.io.tool_output("  2. Use 'git checkout --ours <file>' or 'git checkout --theirs <file>'")
+                self.io.tool_output(
+                    "  2. Use 'git checkout --ours <file>' or 'git checkout --theirs <file>'"
+                )
                 self.io.tool_output("  3. Add resolved files with /add, then /commit")
             else:
                 self.io.tool_output("No merge conflicts detected.")
-                
+
                 # Check if we're in a merge state
                 merge_head = Path(self.coder.root) / ".git" / "MERGE_HEAD"
                 if merge_head.exists():
                     self.io.tool_output("\nMerge in progress. Use /commit to complete.")
-                
+
         except Exception as e:
             self.io.tool_error(f"Error checking merge status: {e}")
 
@@ -527,26 +538,26 @@ class WorkflowCommandsMixin:
         if not self.coder.repo:
             self.io.tool_error("No git repository found.")
             return
-        
+
         try:
             # Get list of files currently in the chat
             chat_files = self.coder.abs_fnames | self.coder.abs_read_only_fnames
-            
+
             if not chat_files:
                 self.io.tool_output("No files in chat to diff.")
                 return
-            
+
             # Get diff specifically for files in chat
             dirty_files = self.coder.repo.get_dirty_files()
             chat_dirty = [f for f in dirty_files if f in chat_files]
-            
+
             if not chat_dirty:
                 self.io.tool_output("No changes in files currently in chat.")
                 return
-            
+
             self.io.tool_output(f"Changes in {len(chat_dirty)} file(s) in chat:")
             self.io.tool_output("-" * 40)
-            
+
             for fname in sorted(chat_dirty):
                 rel_path = self.coder.get_rel_fname(fname)
                 self.io.tool_output(f"\n--- {rel_path} ---")
@@ -555,7 +566,7 @@ class WorkflowCommandsMixin:
                     self.io.tool_output(diff)
                 else:
                     self.io.tool_output("(new file or binary)")
-                    
+
         except Exception as e:
             self.io.tool_error(f"Error getting diff: {e}")
 
@@ -564,12 +575,13 @@ class WorkflowCommandsMixin:
         # Handle --history flag
         args_clean = args.strip().lower()
         if args_clean == "--history":
-            history = getattr(self.coder, '_test_history', [])
+            history = getattr(self.coder, "_test_history", [])
             if not history:
                 self.io.tool_output("No test runs recorded yet.")
                 return
-            
+
             from datetime import datetime
+
             self.io.tool_output("Recent test runs:")
             self.io.tool_output("-" * 50)
             for i, (cmd, passed, timestamp) in enumerate(history[-10:], 1):
@@ -577,7 +589,7 @@ class WorkflowCommandsMixin:
                 time_str = datetime.fromtimestamp(timestamp).strftime("%H:%M:%S")
                 self.io.tool_output(f"{i}. [{status}] {time_str} {cmd[:40]}")
             return
-        
+
         if not args and self.coder.test_cmd:
             args = self.coder.test_cmd
 
@@ -589,19 +601,20 @@ class WorkflowCommandsMixin:
             if type(args) is not str:
                 raise ValueError(repr(args))
             result = self.cmd_run(args, True)
-            
+
             # Track test history
-            if not hasattr(self.coder, '_test_history'):
+            if not hasattr(self.coder, "_test_history"):
                 self.coder._test_history = []
-            
+
             import time
             from datetime import datetime
+
             passed = result is None  # cmd_run returns None on success
             self.coder._test_history.append((args, passed, time.time()))
-            
+
             # Keep only last 50
             self.coder._test_history = self.coder._test_history[-50:]
-            
+
             return result
 
         errors = args()

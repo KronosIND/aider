@@ -265,16 +265,12 @@ Tools execute automatically when safe. Destructive operations require confirmati
                     self.tool_router.cost_tracker.record_tool_result(result.output)
 
                     # Add tool result to messages
-                    messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": tool_call.id,
-                            "name": tool_call.function.name,
-                            "content": (
-                                result.output if result.success else f"Error: {result.error}"
-                            ),
-                        }
-                    )
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "name": tool_call.function.name,
+                        "content": result.output if result.success else f"Error: {result.error}",
+                    })
 
                 # Finalize iteration
                 self.tool_router.cost_tracker.end_iteration()

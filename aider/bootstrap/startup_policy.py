@@ -8,14 +8,15 @@ This module is not part of the active startup path. The canonical flow lives in:
 - `aider.bootstrap.gui`
 """
 
-from aider.bootstrap.io_setup import setup_io_with_error_handling as setup_io_comprehensive
-from aider.bootstrap.launch import (
-    check_and_load_imports,
-    is_first_run_of_new_version,
-    prepare_main_model as prepare_main_model_logic,
-    prepare_repo_and_runtime as prepare_repo_and_runtime_logic,
-    should_preload_imports,
+from aider.bootstrap.io_setup import (
+    setup_io_with_error_handling as setup_io_comprehensive,
 )
+from aider.bootstrap.launch import check_and_load_imports, is_first_run_of_new_version
+from aider.bootstrap.launch import prepare_main_model as prepare_main_model_logic
+from aider.bootstrap.launch import (
+    prepare_repo_and_runtime as prepare_repo_and_runtime_logic,
+)
+from aider.bootstrap.launch import should_preload_imports
 from aider.bootstrap.pre_run_actions import (
     attach_runtime_services_comprehensive,
     create_session_components,

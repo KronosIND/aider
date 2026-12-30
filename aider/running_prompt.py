@@ -15,6 +15,7 @@ from typing import Callable
 
 class GenerationState(Enum):
     """State of the LLM generation."""
+
     IDLE = auto()
     GENERATING = auto()
     COMPLETED = auto()
@@ -25,11 +26,11 @@ class GenerationState(Enum):
 class RunningPromptManager:
     """
     Manages background generation and UI synchronization.
-    
+
     This is the core of Option B: keeping the prompt active while
     the LLM works in a background thread.
     """
-    
+
     def __init__(self, io):
         self.io = io
         self.console = io.console
@@ -37,26 +38,24 @@ class RunningPromptManager:
         self._thread = None
         self._error = None
         self._result = None
-        
+
     def start_generation(self, func: Callable, *args, **kwargs) -> None:
         """Start a generation task in a background thread."""
         if self.state == GenerationState.GENERATING:
             return
-            
+
         self.state = GenerationState.GENERATING
         self._error = None
         self._result = None
-        
+
         # Notify IO that task is running
         self.io.set_task_running(True)
-        
+
         self._thread = threading.Thread(
-            target=self._generation_worker,
-            args=(func, args, kwargs),
-            daemon=True
+            target=self._generation_worker, args=(func, args, kwargs), daemon=True
         )
         self._thread.start()
-        
+
     def _generation_worker(self, func, args, kwargs) -> None:
         """Background worker thread for generation."""
         try:
@@ -70,11 +69,11 @@ class RunningPromptManager:
         finally:
             # Notify IO that task is finished
             self.io.set_task_running(False)
-            
+
     def is_generating(self) -> bool:
         """Check if generation is currently in progress."""
         return self.state == GenerationState.GENERATING
-        
+
     def wait_for_completion(self):
         """Block until generation completes (if needed)."""
         if self._thread:

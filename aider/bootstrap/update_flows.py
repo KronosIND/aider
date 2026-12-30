@@ -31,7 +31,11 @@ def handle_update_flows(
         or install_from_main_branch_fn is None
         or install_upgrade_fn is None
     ):
-        from aider.versioncheck import check_version, install_from_main_branch, install_upgrade
+        from aider.versioncheck import (
+            check_version,
+            install_from_main_branch,
+            install_upgrade,
+        )
 
         check_version_fn = check_version_fn or check_version
         install_from_main_branch_fn = install_from_main_branch_fn or install_from_main_branch
@@ -80,6 +84,7 @@ def handle_shell_completions(parser, args):
     """Handle shell completions."""
     if args.shell_completions:
         import shtab
+
         parser.prog = "aider"
         print(shtab.complete(parser, shell=args.shell_completions))
         return True
@@ -90,6 +95,7 @@ def handle_ssl_setup(args):
     """Handle SSL verification setup."""
     if not args.verify_ssl:
         import httpx
+
         from aider import models
         from aider.llm import litellm
 
@@ -135,7 +141,7 @@ def handle_analytics_setup(args, io):
         posthog_host=args.analytics_posthog_host,
         posthog_project_api_key=args.analytics_posthog_project_api_key,
     )
-    
+
     if args.analytics is not False:
         if analytics.need_to_ask(args.analytics):
             io.tool_output(
@@ -152,7 +158,7 @@ def handle_analytics_setup(args, io):
                 io.tool_output("Analytics have been permanently disabled.")
             analytics.save_data()
             io.tool_output()
-    
+
     analytics.event("launched")
     return analytics
 
@@ -164,15 +170,15 @@ def handle_hooks_setup(args, io):
     hooks_manager = None
     if args.hooks_dir or args.enable_skills:
         hooks_manager = create_hooks_manager(io=io, verbose=args.verbose)
-        
+
         if args.hooks_dir:
             num_loaded = hooks_manager.load_hooks_from_directory(args.hooks_dir)
             if args.verbose:
                 io.tool_output(f"Loaded {num_loaded} hook files from {args.hooks_dir}")
-        
+
         if args.enable_skills and args.skill_path:
             hooks_manager.load_skills(args.skill_path)
-        
+
         hooks_manager.execute("on_init", args=args, io=io)
-    
+
     return hooks_manager

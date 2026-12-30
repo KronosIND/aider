@@ -284,13 +284,9 @@ def test_async_dispatch_skips_disabled_conditional_and_unmet_dependency_hooks():
         _register(
             mgr, "cond_true", lambda context: calls.append("cond_true"), condition='context["flag"]'
         )
-        _register(
-            mgr, "orphan", lambda context: calls.append("orphan"), depends_on=["never-ran"]
-        )
+        _register(mgr, "orphan", lambda context: calls.append("orphan"), depends_on=["never-ran"])
         _register(mgr, "plain", lambda context: calls.append("plain"), name="plain")
-        _register(
-            mgr, "dependent", lambda context: calls.append("dependent"), depends_on=["plain"]
-        )
+        _register(mgr, "dependent", lambda context: calls.append("dependent"), depends_on=["plain"])
         return mgr
 
     sync_calls, async_calls, sync_result, async_result = _run_both_paths(make_manager)
@@ -335,7 +331,9 @@ def test_async_dispatch_awaits_coroutine_and_runs_sync_hook_marked_async(manager
 def test_trigger_dispatches_ui_event_with_keyword_context(manager):
     seen = []
     _register(
-        manager, "ui", lambda phase, status, **kwargs: seen.append((phase, status)),
+        manager,
+        "ui",
+        lambda phase, status, **kwargs: seen.append((phase, status)),
         hook_point=HookPoint.UI_PHASE_UPDATE,
     )
     result = manager.trigger(HookPoint.UI_PHASE_UPDATE, phase="Librarian", status="running")
@@ -355,8 +353,11 @@ def test_trigger_accepts_legacy_names_member_names_and_members(manager, event):
 def test_trigger_honours_enabled_flag_and_manager_disable(manager):
     seen = []
     _register(
-        manager, "off", lambda context: seen.append("off"),
-        hook_point=HookPoint.UI_TOOL_PROGRESS, enabled=False,
+        manager,
+        "off",
+        lambda context: seen.append("off"),
+        hook_point=HookPoint.UI_TOOL_PROGRESS,
+        enabled=False,
     )
     _register(
         manager, "on", lambda context: seen.append("on"), hook_point=HookPoint.UI_TOOL_PROGRESS

@@ -1102,30 +1102,28 @@ def create_example_test_output() -> str:
         )
 
     # Add some failures
-    lines.extend(
-        [
-            "tests/test_features.py::test_feature_145 FAILED          [ 96.7%]",
-            "",
-            "=================================== FAILURES ===================================",
-            "____________________________ test_feature_145 ____________________________",
-            "",
-            "    def test_feature_145():",
-            ">       assert calculate(145) == expected_value",
-            "E       AssertionError: assert 290 == 300",
-            "E        +  where 290 = calculate(145)",
-            "",
-            "tests/test_features.py:145: AssertionError",
-            "",
-            "tests/test_features.py::test_feature_146 PASSED          [ 97.3%]",
-            "tests/test_features.py::test_feature_147 PASSED          [ 98.0%]",
-            "tests/test_features.py::test_feature_148 PASSED          [ 98.7%]",
-            "tests/test_features.py::test_feature_149 PASSED          [ 99.3%]",
-            "",
-            "========================= short test summary info ==========================",
-            "FAILED tests/test_features.py::test_feature_145 - AssertionError: assert 290 == 300",
-            "========================= 1 failed, 149 passed ==========================",
-        ]
-    )
+    lines.extend([
+        "tests/test_features.py::test_feature_145 FAILED          [ 96.7%]",
+        "",
+        "=================================== FAILURES ===================================",
+        "____________________________ test_feature_145 ____________________________",
+        "",
+        "    def test_feature_145():",
+        ">       assert calculate(145) == expected_value",
+        "E       AssertionError: assert 290 == 300",
+        "E        +  where 290 = calculate(145)",
+        "",
+        "tests/test_features.py:145: AssertionError",
+        "",
+        "tests/test_features.py::test_feature_146 PASSED          [ 97.3%]",
+        "tests/test_features.py::test_feature_147 PASSED          [ 98.0%]",
+        "tests/test_features.py::test_feature_148 PASSED          [ 98.7%]",
+        "tests/test_features.py::test_feature_149 PASSED          [ 99.3%]",
+        "",
+        "========================= short test summary info ==========================",
+        "FAILED tests/test_features.py::test_feature_145 - AssertionError: assert 290 == 300",
+        "========================= 1 failed, 149 passed ==========================",
+    ])
 
     return "\n".join(lines)
 
@@ -1162,26 +1160,22 @@ def create_example_log() -> str:
         lines.append(f"2024-01-15 10:01:{i:02d} INFO: Processing item {i}")
 
     # Add some warnings
-    lines.extend(
-        [
-            "2024-01-15 10:02:00 WARNING: Slow query detected: 2.5s",
-            "2024-01-15 10:02:01 WARNING: Slow query detected: 2.3s",
-            "2024-01-15 10:02:02 WARNING: Slow query detected: 2.8s",
-        ]
-    )
+    lines.extend([
+        "2024-01-15 10:02:00 WARNING: Slow query detected: 2.5s",
+        "2024-01-15 10:02:01 WARNING: Slow query detected: 2.3s",
+        "2024-01-15 10:02:02 WARNING: Slow query detected: 2.8s",
+    ])
 
     # More processing
     for i in range(50, 100):
         lines.append(f"2024-01-15 10:03:{i % 60:02d} INFO: Processing item {i}")
 
     # Add error
-    lines.extend(
-        [
-            "2024-01-15 10:04:00 ERROR: Connection failed to payment gateway",
-            "2024-01-15 10:04:01 ERROR: Transaction 12345 failed",
-            "2024-01-15 10:04:02 INFO: Retrying connection...",
-        ]
-    )
+    lines.extend([
+        "2024-01-15 10:04:00 ERROR: Connection failed to payment gateway",
+        "2024-01-15 10:04:01 ERROR: Transaction 12345 failed",
+        "2024-01-15 10:04:02 INFO: Retrying connection...",
+    ])
 
     return "\n".join(lines)
 
