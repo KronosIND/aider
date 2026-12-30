@@ -98,13 +98,22 @@ def _completions_cli(self_commands):
 
 
 def on_pre_send(
-    messages: list,
+    message: Optional[str] = None,
+    coder: Any = None,
+    messages: Optional[list] = None,
     model: Optional[str] = None,
     **kwargs,
 ) -> Dict[str, Any]:
     """
     Warn when a cli: model name is used — these need the /cli command instead.
+
+    ``pre_send`` is called with ``message`` and ``coder``; the model name is read
+    from the coder unless passed explicitly.
     """
+    if model is None and coder is not None:
+        model = getattr(getattr(coder, "main_model", None), "name", None)
+    if not isinstance(model, str):
+        model = None
     if model and model.lower().startswith("cli:"):
         cli_name = model[4:]
         return {

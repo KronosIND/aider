@@ -1,8 +1,15 @@
 """
-Gateway Tier Hook - Automatically inject tier prefixes based on message complexity.
+Gateway Tier Hook - Recommend a gateway tier based on message complexity.
 
-This hook analyzes outgoing messages and injects appropriate tier prefixes
-(@intel, @fast) based on message complexity and cost estimates.
+This hook analyzes the outgoing message and reports which tier prefix
+(@speed = highspeed pool, @intel = intelligence pool) fits its complexity.
+
+NOTE: the recommendation is advisory. The ``pre_send`` call site only consumes
+a returned ``message``; it does not switch models, so the ``model`` and
+``tier_analysis`` values returned here are just recorded in the hook results.
+
+``pre_send`` is called with ``message`` (str) and ``coder``. The older
+``messages``/``model`` keywords are still accepted for direct callers.
 """
 
 from typing import Any, Dict, Optional
@@ -46,12 +53,25 @@ def estimate_complexity(messages: list) -> Dict[str, Any]:
     }
 
 
-def on_pre_send(messages: list, model: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def on_pre_send(
+    message: Optional[str] = None,
+    coder: Any = None,
+    messages: Optional[list] = None,
+    model: Optional[str] = None,
+    **kwargs,
+) -> Dict[str, Any]:
     """
-    Hook to inject tier prefix before sending to LLM.
+    Hook to recommend a tier before sending to LLM.
 
-    Analyzes message complexity and prepends appropriate tier to model name.
+    Analyzes message complexity and reports the appropriate tier for the model name.
     """
+    if messages is None:
+        messages = [{"role": "user", "content": message}] if isinstance(message, str) else []
+    if model is None and coder is not None:
+        model = getattr(getattr(coder, "main_model", None), "name", None)
+    if not isinstance(model, str):
+        model = None
+
     # Only process if using gateway (model starts with @ or is "chat")
     if model and not (model.startswith("@") or model == "chat"):
         return {"model": model}  # Pass through specific models

@@ -57,8 +57,15 @@ class BaseCoderEditsMixin:
                     if pre_result.get("data", {}).get("edits") is not None:
                         edits = pre_result["data"]["edits"]
                 except Exception as e:
+                    pre_result = {}
                     if hooks.verbose:
                         self.io.tool_error(f"Hook error (pre_edit): {e}")
+
+                if pre_result.get("blocked") is True:
+                    self.io.tool_error(
+                        f"Edits blocked by hook, no files changed: {pre_result.get('block_reason')}"
+                    )
+                    return set()
 
             edits = self.prepare_to_edit(edits)
             edited = set(edit[0] for edit in edits)

@@ -16,10 +16,20 @@ class BaseCoderHistoryMixin:
         hooks = self._get_hooks_manager()
         if hooks:
             try:
-                hooks.execute("pre_summarize", messages=self.done_messages, coder=self)
+                pre_result = hooks.execute(
+                    "pre_summarize", messages=self.done_messages, coder=self
+                )
             except Exception as e:
+                pre_result = {}
                 if hooks.verbose:
                     self.io.tool_error(f"Hook error (pre_summarize): {e}")
+
+            if pre_result.get("blocked") is True:
+                # Skipping is safe: the history simply stays unsummarized for now
+                self.io.tool_warning(
+                    f"Chat history summarization blocked by hook: {pre_result.get('block_reason')}"
+                )
+                return
 
         self.summarizer_thread = threading.Thread(target=self.summarize_worker)
         self.summarizer_thread.start()

@@ -11,33 +11,63 @@ from aider.io import ConfirmGroup
 
 
 class BaseCoderControlMixin:
+    def _run_pre_send_hooks(self, message):
+        """
+        Run pre_send hooks for a message about to go to the LLM.
+
+        Returns ``(message, blocked)``. Hooks may replace the message; when a hook
+        vetoes, the reason is shown to the user and ``blocked`` is True, in which
+        case the caller must not send the message.
+        """
+        hooks = self._get_hooks_manager()
+        if not hooks:
+            return message, False
+
+        try:
+            pre_result = hooks.execute("pre_send", message=message, coder=self)
+        except Exception as e:
+            if getattr(hooks, "verbose", False):
+                self.io.tool_error(f"Hook error (pre_send): {e}")
+            return message, False
+
+        if pre_result.get("blocked") is True:
+            self.io.tool_error(
+                f"Message not sent, blocked by hook: {pre_result.get('block_reason')}"
+            )
+            return message, True
+
+        if pre_result.get("data", {}).get("message") is not None:
+            message = pre_result["data"]["message"]
+        return message, False
+
+    def _run_post_send_hooks(self, message):
+        """Run post_send hooks after the LLM has responded to ``message``."""
+        hooks = self._get_hooks_manager()
+        if not hooks:
+            return
+
+        try:
+            hooks.execute(
+                "post_send",
+                message=message,
+                response=self.partial_response_content,
+                coder=self,
+            )
+        except Exception as e:
+            if getattr(hooks, "verbose", False):
+                self.io.tool_error(f"Hook error (post_send): {e}")
+
     def run_stream(self, user_message):
         self.io.user_input(user_message)
         self.init_before_message()
 
-        hooks = self._get_hooks_manager()
-        if hooks:
-            try:
-                pre_result = hooks.execute("pre_send", message=user_message, coder=self)
-                if pre_result.get("data", {}).get("message") is not None:
-                    user_message = pre_result["data"]["message"]
-            except Exception as e:
-                if hooks.verbose:
-                    self.io.tool_error(f"Hook error (pre_send): {e}")
+        user_message, blocked = self._run_pre_send_hooks(user_message)
+        if blocked:
+            return
 
         yield from self.send_message(user_message)
 
-        if hooks:
-            try:
-                hooks.execute(
-                    "post_send",
-                    message=user_message,
-                    response=self.partial_response_content,
-                    coder=self,
-                )
-            except Exception as e:
-                if hooks.verbose:
-                    self.io.tool_error(f"Hook error (post_send): {e}")
+        self._run_post_send_hooks(user_message)
 
     def run(self, with_message=None, preproc=True):
         """Synchronous run method."""
@@ -94,7 +124,13 @@ class BaseCoderControlMixin:
 
         while message:
             self.reflected_message = None
+
+            message, blocked = self._run_pre_send_hooks(message)
+            if blocked:
+                return
+
             list(self.send_message(message))
+            self._run_post_send_hooks(message)
 
             if not self.reflected_message:
                 last_assistant_msg = self.done_messages[-1] if self.done_messages else None
@@ -249,9 +285,14 @@ class BaseCoderControlMixin:
         while message:
             self.reflected_message = None
             
+            message, blocked = self._run_pre_send_hooks(message)
+            if blocked:
+                return
+
             # Process send_message asynchronously
             # Convert generator to async
             await self._async_send_message_wrapper(message)
+            self._run_post_send_hooks(message)
 
             if not self.reflected_message:
                 last_assistant_msg = self.done_messages[-1] if self.done_messages else None

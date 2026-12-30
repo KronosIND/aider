@@ -16,6 +16,7 @@ from .hooks_manager import (
     HookConfig,
     HookPoint,
     HooksManager,
+    HookVeto,
     hookable,
     hooks_disabled,
 )
@@ -25,6 +26,7 @@ __all__ = [
     "HookConfig",
     "HookPoint",
     "HooksManager",
+    "HookVeto",
     "create_hooks_manager",
     "get_hooks_manager",
     "hookable",

@@ -350,6 +350,11 @@ class Commands(
             try:
                 pre_result = hooks.execute("pre_command", cmd_name=cmd_name, args=args, io=self.io)
                 # Hooks can modify args via return data
+                if pre_result.get("blocked") is True:
+                    self.io.tool_error(
+                        f"Command /{cmd_name} blocked by hook: {pre_result.get('block_reason')}"
+                    )
+                    return
                 if pre_result.get("data", {}).get("args") is not None:
                     args = pre_result["data"]["args"]
             except Exception as e:

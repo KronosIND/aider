@@ -10,8 +10,10 @@ Provides a flexible hook system that allows OpenClaw skills to:
 
 import collections
 import functools
+import inspect
+import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any, Callable, Dict, List, Optional, Set
 
@@ -55,6 +57,72 @@ class HookPoint(Enum):
     UI_POLICY_CHECK = auto()  # Security policy scan result
 
 
+# Hook points whose hooks may veto (block) the pending action.
+VETOABLE_HOOK_POINTS = frozenset(
+    {
+        HookPoint.PRE_COMMAND,
+        HookPoint.PRE_MESSAGE,  # legacy name: pre_send
+        HookPoint.PRE_EDIT,
+        HookPoint.PRE_SUMMARIZE,
+    }
+)
+
+# Parameter names that mark a callback as taking the whole context dict.
+_CONTEXT_PARAM_NAMES = ("context", "ctx")
+
+
+class HookVeto(Exception):
+    """
+    Raised by a ``pre_*`` hook to block the pending action.
+
+    Equivalent to returning ``{"block": True, "reason": "..."}`` from the hook.
+    Only honoured for pre_command, pre_send, pre_edit and pre_summarize; at any
+    other hook point it is treated like an ordinary hook error.
+    """
+
+    def __init__(self, reason: str = ""):
+        super().__init__(reason)
+        self.reason = str(reason) if reason else ""
+
+
+class HookSignatureError(TypeError):
+    """A hook callback's signature does not fit the context of its hook point."""
+
+
+def _inspect_callback(callback: Callable) -> tuple:
+    """
+    Decide how a hook callback wants to be called.
+
+    Returns ``(style, accepted)`` where style is ``"context"`` (call with the
+    context dict as the single argument) or ``"kwargs"`` (expand the context as
+    keyword arguments). ``accepted`` is the set of keyword names the callback
+    takes, or None when it takes ``**kwargs`` (i.e. everything).
+    """
+    try:
+        sig = inspect.signature(callback)
+    except (TypeError, ValueError):
+        return "context", None
+
+    params = list(sig.parameters.values())
+    kinds = [p.kind for p in params]
+    named = [p for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+
+    # f(context), f(anything), f(context, **kwargs), f(*args), f(*args, **kwargs)
+    if len(params) == 1 and params[0].kind != inspect.Parameter.VAR_KEYWORD:
+        if params[0].kind != inspect.Parameter.KEYWORD_ONLY:
+            return "context", None
+    if named and named[0].name in _CONTEXT_PARAM_NAMES:
+        return "context", None
+    if inspect.Parameter.VAR_POSITIONAL in kinds and not named:
+        return "context", None
+    if inspect.Parameter.POSITIONAL_ONLY in kinds:
+        return "context", None
+
+    if inspect.Parameter.VAR_KEYWORD in kinds:
+        return "kwargs", None
+    return "kwargs", {p.name for p in params}
+
+
 @dataclass
 class HookConfig:
     """Configuration for a hook."""
@@ -94,11 +162,44 @@ class Hook:
     config: HookConfig
     skill_name: Optional[str] = None
     description: str = ""
+    call_style: str = field(default="context", init=False, repr=False)
+    accepted_params: Optional[Set[str]] = field(default=None, init=False, repr=False)
+    signature_warned: bool = field(default=False, init=False, repr=False)
 
     def __post_init__(self):
-        """Validate hook configuration."""
+        """Validate hook configuration and inspect the callback signature once."""
         if not callable(self.callback):
             raise ValueError(f"Hook callback must be callable: {self.callback}")
+        self.call_style, self.accepted_params = _inspect_callback(self.callback)
+
+    def call_args(self, context: Dict[str, Any]) -> tuple:
+        """
+        Build ``(args, kwargs)`` for calling the callback with ``context``.
+
+        Raises:
+            HookSignatureError: If a keyword-style callback cannot be called with
+                this context (e.g. it requires a name the hook point does not provide).
+        """
+        if self.call_style == "context":
+            return (context,), {}
+
+        if self.accepted_params is None:
+            kwargs = dict(context)
+        else:
+            kwargs = {k: v for k, v in context.items() if k in self.accepted_params}
+
+        try:
+            inspect.signature(self.callback).bind(**kwargs)
+        except TypeError as err:
+            raise HookSignatureError(
+                f"{err}; available context keys: {sorted(str(k) for k in context)}"
+            ) from err
+        return (), kwargs
+
+    def invoke(self, context: Dict[str, Any]) -> Any:
+        """Call the callback in the style its signature asks for."""
+        args, kwargs = self.call_args(context)
+        return self.callback(*args, **kwargs)
 
 
 class HooksManager:
@@ -418,12 +519,38 @@ class HooksManager:
             if hook.config.name:
                 executed_hooks.add(hook.config.name)
 
+            # A veto stops any further hooks for this event
+            if result.get("blocked"):
+                break
+
             # Check stop conditions
             if not result.get("success"):
                 if stop_on_error or hook.config.stop_on_failure:
                     break
 
         return results
+
+    @staticmethod
+    def _aggregate_results(results: Dict[str, Any], hook_results: List[Dict[str, Any]]) -> None:
+        """Fold per-hook results into the legacy aggregated result dict."""
+        results["executed"] = True
+        for result in hook_results:
+            results["callbacks"].append(result)
+            if result.get("blocked"):
+                results["blocked"] = True
+                results["block_reason"] = result.get("block_reason")
+                results["blocked_by"] = result.get("hook_name")
+            elif result.get("success"):
+                callback_result = result.get("result")
+                if isinstance(callback_result, dict):
+                    results["data"].update(callback_result)
+            else:
+                results["errors"].append(
+                    {
+                        "error": result.get("error"),
+                        "hook_name": result.get("hook_name"),
+                    }
+                )
 
     def execute(self, hook_name: str, *args, **kwargs) -> Dict[str, Any]:
         """
@@ -438,6 +565,8 @@ class HooksManager:
             "callbacks": [],
             "errors": [],
             "data": {},
+            "blocked": False,
+            "block_reason": None,
         }
 
         try:
@@ -455,21 +584,7 @@ class HooksManager:
         if not hook_results:
             return results
 
-        results["executed"] = True
-        for result in hook_results:
-            results["callbacks"].append(result)
-            if result.get("success"):
-                callback_result = result.get("result")
-                if isinstance(callback_result, dict):
-                    results["data"].update(callback_result)
-            else:
-                results["errors"].append(
-                    {
-                        "error": result.get("error"),
-                        "hook_name": result.get("hook_name"),
-                    }
-                )
-
+        self._aggregate_results(results, hook_results)
         return results
 
     async def execute_async(self, hook_name: str, *args, **kwargs) -> Dict[str, Any]:
@@ -484,6 +599,8 @@ class HooksManager:
             "callbacks": [],
             "errors": [],
             "data": {},
+            "blocked": False,
+            "block_reason": None,
         }
 
         try:
@@ -502,19 +619,7 @@ class HooksManager:
         if not hook_results:
             return results
 
-        results["executed"] = True
-        for result in hook_results:
-            results["callbacks"].append(result)
-            if result.get("success"):
-                callback_result = result.get("result")
-                if isinstance(callback_result, dict):
-                    results["data"].update(callback_result)
-            else:
-                results["errors"].append({
-                    "error": result.get("error"),
-                    "hook_name": result.get("hook_name"),
-                })
-
+        self._aggregate_results(results, hook_results)
         return results
 
     async def _execute_hooks_async(self, hook_point: Any, context: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -532,6 +637,9 @@ class HooksManager:
         for hook in hooks:
             result = await self._execute_hook_async(hook, context)
             results.append(result)
+
+            if result.get("blocked"):
+                break
 
             if not result.get("success"):
                 if stop_on_error or hook.config.stop_on_failure:
@@ -551,20 +659,34 @@ class HooksManager:
             try:
                 if hook.config.async_execution or asyncio.iscoroutinefunction(hook.callback):
                     # Already async or configured as async
-                    result = await hook.callback(context)
+                    result = await hook.invoke(context)
                 else:
                     # Run sync callback in thread
                     loop = asyncio.get_running_loop()
-                    result = await loop.run_in_executor(None, hook.callback, context)
-                
-                return {
+                    result = await loop.run_in_executor(None, hook.invoke, context)
+
+                execution_result = {
                     "hook_name": hook.name,
                     "success": True,
                     "result": result,
                     "duration_ms": (time.time() - start_time) * 1000,
                 }
+                self._mark_if_blocked(hook, execution_result, self._veto_reason(hook, result))
+                return execution_result
             except Exception as e:
                 last_error = e
+                if isinstance(e, HookVeto) and hook.hook_point in VETOABLE_HOOK_POINTS:
+                    execution_result = {
+                        "hook_name": hook.name,
+                        "success": True,
+                        "result": None,
+                        "duration_ms": (time.time() - start_time) * 1000,
+                    }
+                    self._mark_if_blocked(hook, execution_result, e.reason)
+                    return execution_result
+                if isinstance(e, HookSignatureError):
+                    self._warn_signature_mismatch(hook, e)
+                    break
                 if attempt < hook.config.retry_count:
                     await asyncio.sleep(hook.config.retry_delay)
 
@@ -606,6 +728,39 @@ class HooksManager:
 
         return bool(self._hooks.get(hook_point))
 
+    def _warn_signature_mismatch(self, hook: Hook, err: Exception) -> None:
+        """Warn (once per hook) that a callback cannot be called with this context."""
+        if hook.signature_warned:
+            return
+        hook.signature_warned = True
+        message = (
+            f"Hook '{hook.name}' was skipped: its signature does not match the "
+            f"{hook.hook_point.name} context ({err})"
+        )
+        logger.warning(message)
+        if self.io:
+            try:
+                self.io.tool_warning(f"[hooks] {message}")
+            except Exception:
+                pass
+
+    @staticmethod
+    def _veto_reason(hook: Hook, result: Any) -> Optional[str]:
+        """Return the veto reason if a pre_* hook's return value asks to block, else None."""
+        if hook.hook_point not in VETOABLE_HOOK_POINTS or not isinstance(result, dict):
+            return None
+        if not result.get("block"):
+            return None
+        return str(result.get("reason") or result.get("blockReason") or "")
+
+    @staticmethod
+    def _mark_if_blocked(hook: Hook, execution_result: Dict[str, Any], reason: Optional[str]):
+        """Flag an execution result as a veto when ``reason`` is not None."""
+        if reason is None:
+            return
+        execution_result["blocked"] = True
+        execution_result["block_reason"] = reason or f"blocked by hook '{hook.name}'"
+
     def _execute_hook(
         self,
         hook: Hook,
@@ -619,11 +774,8 @@ class HooksManager:
 
         for attempt in range(hook.config.retry_count + 1):
             try:
-                if hook.config.async_execution:
-                    # For async hooks, we'd use asyncio - simplified here
-                    result = hook.callback(context)
-                else:
-                    result = hook.callback(context)
+                # For async hooks, we'd use asyncio - simplified here
+                result = hook.invoke(context)
 
                 execution_result = {
                     "hook_name": hook.name,
@@ -633,6 +785,7 @@ class HooksManager:
                     "duration_ms": int((time.time() - start_time) * 1000),
                     "attempt": attempt + 1,
                 }
+                self._mark_if_blocked(hook, execution_result, self._veto_reason(hook, result))
 
                 self._execution_history.append(execution_result)
                 logger.debug(f"Hook '{hook.name}' executed successfully")
@@ -640,6 +793,27 @@ class HooksManager:
 
             except Exception as e:
                 last_error = e
+
+                # Explicit veto from a pre_* hook: not an error, block the action
+                if isinstance(e, HookVeto) and hook.hook_point in VETOABLE_HOOK_POINTS:
+                    execution_result = {
+                        "hook_name": hook.name,
+                        "hook_point": hook.hook_point.name,
+                        "success": True,
+                        "result": None,
+                        "duration_ms": int((time.time() - start_time) * 1000),
+                        "attempt": attempt + 1,
+                    }
+                    self._mark_if_blocked(hook, execution_result, e.reason)
+                    self._execution_history.append(execution_result)
+                    return execution_result
+
+                # Signature mismatch: retrying cannot help; warn once instead of
+                # silently swallowing the TypeError
+                if isinstance(e, HookSignatureError):
+                    self._warn_signature_mismatch(hook, e)
+                    break
+
                 logger.warning(f"Hook '{hook.name}' failed (attempt {attempt + 1}): {e}")
 
                 if attempt < hook.config.retry_count:
@@ -755,7 +929,9 @@ class HooksManager:
                             skill,
                             act,
                             env_vars={
-                                "HOOK_CONTEXT": str(context),
+                                # JSON, not a Python repr; non-serialisable values
+                                # (coder, io, ...) fall back to their str()
+                                "HOOK_CONTEXT": json.dumps(context, default=str),
                             },
                         )
 
