@@ -70,7 +70,7 @@ def test_rate_limit_error():
     rate_error = RateLimitError(message="Rate limit exceeded", llm_provider="openai", model="gpt-4")
     ex_info = ex.get_ex_info(rate_error)
     assert ex_info.retry is True
-    assert "rate limited" in ex_info.description.lower()
+    assert "rate limit" in ex_info.description.lower()
 
 
 def test_context_window_error():

@@ -555,10 +555,10 @@ class TestInputOutputMultilineMode(unittest.TestCase):
             mock_print.assert_called_once()
 
 
-@patch("aider.io.is_dumb_terminal", return_value=False)
-@patch.dict(os.environ, {"NO_COLOR": ""})
+# InputOutput decides "dumb terminal" from $TERM (there is no aider.io.is_dumb_terminal)
+@patch.dict(os.environ, {"NO_COLOR": "", "TERM": "xterm-256color"})
 class TestInputOutputFormatFiles(unittest.TestCase):
-    def test_format_files_for_input_pretty_false(self, mock_is_dumb_terminal):
+    def test_format_files_for_input_pretty_false(self):
         io = InputOutput(pretty=False, fancy_input=False)
         rel_fnames = ["file1.txt", "file[markup].txt", "ro_file.txt"]
         rel_read_only_fnames = ["ro_file.txt"]
@@ -596,7 +596,7 @@ class TestInputOutputFormatFiles(unittest.TestCase):
     @patch("os.path.abspath")
     @patch("os.path.join")
     def test_format_files_for_input_pretty_true_no_files(
-        self, mock_join, mock_abspath, mock_columns, mock_is_dumb_terminal
+        self, mock_join, mock_abspath, mock_columns
     ):
         io = InputOutput(pretty=True, root="test_root")
         io.format_files_for_input([], [])
@@ -606,7 +606,7 @@ class TestInputOutputFormatFiles(unittest.TestCase):
     @patch("os.path.abspath")
     @patch("os.path.join")
     def test_format_files_for_input_pretty_true_editable_only(
-        self, mock_join, mock_abspath, mock_columns, mock_is_dumb_terminal
+        self, mock_join, mock_abspath, mock_columns
     ):
         io = InputOutput(pretty=True, root="test_root")
         rel_fnames = ["edit1.txt", "edit[markup].txt"]
@@ -627,7 +627,7 @@ class TestInputOutputFormatFiles(unittest.TestCase):
     @patch("os.path.abspath")
     @patch("os.path.join")
     def test_format_files_for_input_pretty_true_readonly_only(
-        self, mock_join, mock_abspath, mock_columns, mock_is_dumb_terminal
+        self, mock_join, mock_abspath, mock_columns
     ):
         io = InputOutput(pretty=True, root="test_root")
 
@@ -657,7 +657,7 @@ class TestInputOutputFormatFiles(unittest.TestCase):
     @patch("os.path.abspath")
     @patch("os.path.join")
     def test_format_files_for_input_pretty_true_mixed_files(
-        self, mock_join, mock_abspath, mock_columns, mock_is_dumb_terminal
+        self, mock_join, mock_abspath, mock_columns
     ):
         io = InputOutput(pretty=True, root="test_root")
 

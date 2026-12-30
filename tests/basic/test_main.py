@@ -98,8 +98,9 @@ class TestMain(TestCase):
             mock_coder.main_model.edit_format = "diff"
             MockCoder.return_value = mock_coder
             main(["--yes"], input=DummyInput(), output=DummyOutput())
-            _, kwargs = MockCoder.call_args
-            assert kwargs["auto_commits"] is False
+            args, kwargs = MockCoder.call_args
+            actual_args = args[0] if args else kwargs.get("args")
+            assert actual_args.auto_commits is False
 
         Path(".aider.conf.yml").write_text("auto-commits: true\n")
         with patch("aider.bootstrap.session.create_coder") as MockCoder:
@@ -109,8 +110,9 @@ class TestMain(TestCase):
             mock_coder.main_model.edit_format = "diff"
             MockCoder.return_value = mock_coder
             main([], input=DummyInput(), output=DummyOutput())
-            _, kwargs = MockCoder.call_args
-            assert kwargs["auto_commits"] is True
+            args, kwargs = MockCoder.call_args
+            actual_args = args[0] if args else kwargs.get("args")
+            assert actual_args.auto_commits is True
 
     def test_main_with_empty_git_dir_new_subdir_file(self):
         make_repo()
