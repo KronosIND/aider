@@ -67,6 +67,20 @@ VETOABLE_HOOK_POINTS = frozenset(
     }
 )
 
+# Legacy hook names (aider/hooks.py API) and the hook point each one maps to.
+_LEGACY_HOOK_NAMES = {
+    "pre_command": HookPoint.PRE_COMMAND,
+    "post_command": HookPoint.POST_COMMAND,
+    "pre_edit": HookPoint.PRE_EDIT,
+    "post_edit": HookPoint.POST_EDIT,
+    "on_init": HookPoint.SESSION_START,
+    "on_exit": HookPoint.SESSION_END,
+    "pre_send": HookPoint.PRE_MESSAGE,
+    "post_send": HookPoint.POST_MESSAGE,
+    "pre_summarize": HookPoint.PRE_SUMMARIZE,
+    "post_summarize": HookPoint.POST_SUMMARIZE,
+}
+
 # Parameter names that mark a callback as taking the whole context dict.
 _CONTEXT_PARAM_NAMES = ("context", "ctx")
 
@@ -242,21 +256,34 @@ class HooksManager:
             else:
                 self.io.tool_output(f"[hooks] {message}")
 
-    def _hook_point_from_name(self, hook_name: str) -> HookPoint:
-        """Map legacy hook names to HookPoint values."""
-        hook_map = {
-            "pre_command": HookPoint.PRE_COMMAND,
-            "post_command": HookPoint.POST_COMMAND,
-            "pre_edit": HookPoint.PRE_EDIT,
-            "post_edit": HookPoint.POST_EDIT,
-            "on_init": HookPoint.SESSION_START,
-            "on_exit": HookPoint.SESSION_END,
-            "pre_send": HookPoint.PRE_MESSAGE,
-            "post_send": HookPoint.POST_MESSAGE,
-            "pre_summarize": HookPoint.PRE_SUMMARIZE,
-            "post_summarize": HookPoint.POST_SUMMARIZE,
+    @property
+    def hooks(self) -> Dict[str, List[Callable]]:
+        """
+        Legacy view of the registered callbacks, keyed by legacy hook name.
+
+        The pre-unification manager exposed ``manager.hooks`` as a mapping of
+        hook name (``"pre_command"``, ``"on_init"``, ...) to the callbacks
+        registered for it. This is a read-only snapshot of the same shape.
+        """
+        return {
+            name: [hook.callback for hook in self._hooks.get(hook_point, [])]
+            for name, hook_point in _LEGACY_HOOK_NAMES.items()
         }
-        return hook_map[hook_name]
+
+    def _hook_point_from_name(self, hook_name: str) -> HookPoint:
+        """
+        Map a hook name to its HookPoint.
+
+        Accepts the legacy names (``pre_send``, ``on_init``, ...) and the
+        HookPoint member names in any case (``ui_phase_update``,
+        ``SESSION_START``, ...). Raises KeyError for anything else.
+        """
+        if isinstance(hook_name, HookPoint):
+            return hook_name
+        try:
+            return _LEGACY_HOOK_NAMES[hook_name]
+        except KeyError:
+            return HookPoint[str(hook_name).upper()]
 
     def register(self, hook_name: str, callback: Callable) -> bool:
         """Legacy registration API used by hook files."""
@@ -587,6 +614,22 @@ class HooksManager:
         self._aggregate_results(results, hook_results)
         return results
 
+    def trigger(self, hook_point: Any, *args, **kwargs) -> Dict[str, Any]:
+        """
+        Fire an event: run every hook registered at ``hook_point``.
+
+        ``hook_point`` is a HookPoint member (e.g. ``HookPoint.UI_PHASE_UPDATE``)
+        or a hook name accepted by :meth:`execute`. Keyword arguments become the
+        hook context. Returns the same aggregated result dict as
+        :meth:`execute`; an unknown event raises ValueError rather than being
+        dropped silently.
+        """
+        try:
+            resolved = self._hook_point_from_name(hook_point)
+        except KeyError:
+            raise ValueError(f"Unknown hook event: {hook_point!r}") from None
+        return self.execute(resolved, *args, **kwargs)
+
     async def execute_async(self, hook_name: str, *args, **kwargs) -> Dict[str, Any]:
         """
         Async version of execute for use in async contexts.
@@ -622,21 +665,43 @@ class HooksManager:
         self._aggregate_results(results, hook_results)
         return results
 
-    async def _execute_hooks_async(self, hook_point: Any, context: Dict[str, Any]) -> List[Dict[str, Any]]:
-        """Execute all hooks at a given hook point with async support."""
-        hooks = self._hooks.get(hook_point, [])
-        if not hooks:
+    async def _execute_hooks_async(
+        self, hook_point: Any, context: Dict[str, Any], stop_on_error: bool = False
+    ) -> List[Dict[str, Any]]:
+        """
+        Execute all hooks at a given hook point with async support.
+
+        Applies the same rules as :meth:`execute_hooks`: the manager and
+        per-hook ``enabled`` flags, ``depends_on``, ``condition``, and
+        registration order (lowest ``priority`` number first).
+        """
+        if not self._enabled:
             return []
 
+        context = context or {}
         results = []
-        stop_on_error = False
-
-        # Sort by priority (higher first)
-        hooks = sorted(hooks, key=lambda h: h.config.priority, reverse=True)
+        # Already kept sorted by priority (lower numbers first) at registration
+        hooks = list(self._hooks.get(hook_point, []))
+        executed_hooks = set()  # Track executed hook names for dependencies
 
         for hook in hooks:
+            if not hook.config.enabled:
+                continue
+
+            if hook.config.depends_on:
+                if not all(dep in executed_hooks for dep in hook.config.depends_on):
+                    continue
+
+            if hook.config.condition and not self._evaluate_condition(
+                hook.config.condition, context
+            ):
+                continue
+
             result = await self._execute_hook_async(hook, context)
             results.append(result)
+
+            if hook.config.name:
+                executed_hooks.add(hook.config.name)
 
             if result.get("blocked"):
                 break
@@ -657,13 +722,15 @@ class HooksManager:
 
         for attempt in range(hook.config.retry_count + 1):
             try:
-                if hook.config.async_execution or asyncio.iscoroutinefunction(hook.callback):
-                    # Already async or configured as async
+                if asyncio.iscoroutinefunction(hook.callback):
                     result = await hook.invoke(context)
                 else:
                     # Run sync callback in thread
                     loop = asyncio.get_running_loop()
                     result = await loop.run_in_executor(None, hook.invoke, context)
+                    # e.g. a functools.partial or callable object wrapping a coroutine
+                    if inspect.isawaitable(result):
+                        result = await result
 
                 execution_result = {
                     "hook_name": hook.name,

@@ -11,7 +11,7 @@ from aider.coders.base_coder_control import BaseCoderControlMixin
 from aider.coders.base_coder_edits import BaseCoderEditsMixin
 from aider.coders.base_coder_history import BaseCoderHistoryMixin
 from aider.commands import Commands
-from aider.hooks import HooksManager, HookVeto
+from aider.hooks import HookConfig, HooksManager, HookVeto
 from aider.hooks_manager import HookPoint
 from aider.openclaw_bridge import SkillMetadata
 
@@ -238,6 +238,203 @@ def test_async_execute_honours_veto(manager):
     result = asyncio.run(manager.execute_async("pre_send", message="m"))
     assert result["blocked"] is True
     assert result["block_reason"] == "async no"
+
+
+def _register(manager, hook_id, callback, hook_point=HookPoint.PRE_MESSAGE, **config):
+    return manager.register_hook(
+        name=hook_id, hook_point=hook_point, callback=callback, config=HookConfig(**config)
+    )
+
+
+def _run_both_paths(make_manager):
+    """Run pre_send through the sync and the async dispatch on fresh managers."""
+    import asyncio
+
+    sync_calls, async_calls = [], []
+    sync_result = make_manager(sync_calls).execute("pre_send", message="m", flag=True)
+    async_result = asyncio.run(
+        make_manager(async_calls).execute_async("pre_send", message="m", flag=True)
+    )
+    return sync_calls, async_calls, sync_result, async_result
+
+
+def test_async_dispatch_runs_lowest_priority_number_first_like_sync():
+    def make_manager(calls):
+        mgr = HooksManager(bridge=mock.MagicMock())
+        _register(mgr, "late", lambda context: calls.append("late"), priority=200)
+        _register(mgr, "early", lambda context: calls.append("early"), priority=10)
+        _register(mgr, "middle", lambda context: calls.append("middle"), priority=100)
+        return mgr
+
+    sync_calls, async_calls, _, _ = _run_both_paths(make_manager)
+    assert sync_calls == ["early", "middle", "late"]
+    assert async_calls == sync_calls
+
+
+def test_async_dispatch_skips_disabled_conditional_and_unmet_dependency_hooks():
+    def make_manager(calls):
+        mgr = HooksManager(bridge=mock.MagicMock())
+        _register(mgr, "off", lambda context: calls.append("off"), enabled=False)
+        _register(
+            mgr,
+            "cond_false",
+            lambda context: calls.append("cond_false"),
+            condition='context["message"] == "other"',
+        )
+        _register(
+            mgr, "cond_true", lambda context: calls.append("cond_true"), condition='context["flag"]'
+        )
+        _register(
+            mgr, "orphan", lambda context: calls.append("orphan"), depends_on=["never-ran"]
+        )
+        _register(mgr, "plain", lambda context: calls.append("plain"), name="plain")
+        _register(
+            mgr, "dependent", lambda context: calls.append("dependent"), depends_on=["plain"]
+        )
+        return mgr
+
+    sync_calls, async_calls, sync_result, async_result = _run_both_paths(make_manager)
+    assert sync_calls == ["cond_true", "plain", "dependent"]
+    assert async_calls == sync_calls
+    assert len(async_result["callbacks"]) == len(sync_result["callbacks"]) == 3
+
+
+def test_async_dispatch_respects_manager_disable(manager):
+    import asyncio
+
+    calls = []
+    manager.register("pre_send", lambda context: calls.append("ran"))
+    manager.disable()
+    result = asyncio.run(manager.execute_async("pre_send", message="m"))
+    assert calls == []
+    assert result["executed"] is False
+
+
+def test_async_dispatch_awaits_coroutine_and_runs_sync_hook_marked_async(manager):
+    import asyncio
+
+    calls = []
+
+    async def coro_hook(context):
+        calls.append("coro")
+        return {"a": 1}
+
+    _register(manager, "coro", coro_hook, priority=1)
+    _register(
+        manager, "sync", lambda context: calls.append("sync"), priority=2, async_execution=True
+    )
+    result = asyncio.run(manager.execute_async("pre_send", message="m"))
+    assert calls == ["coro", "sync"]
+    assert result["errors"] == []
+    assert result["data"] == {"a": 1}
+
+
+# ------------------------------------------------------------------ trigger
+
+
+def test_trigger_dispatches_ui_event_with_keyword_context(manager):
+    seen = []
+    _register(
+        manager, "ui", lambda phase, status, **kwargs: seen.append((phase, status)),
+        hook_point=HookPoint.UI_PHASE_UPDATE,
+    )
+    result = manager.trigger(HookPoint.UI_PHASE_UPDATE, phase="Librarian", status="running")
+    assert seen == [("Librarian", "running")]
+    assert result["executed"] is True
+    assert result["errors"] == []
+
+
+@pytest.mark.parametrize("event", ["pre_command", "PRE_COMMAND", HookPoint.PRE_COMMAND])
+def test_trigger_accepts_legacy_names_member_names_and_members(manager, event):
+    manager.register("pre_command", lambda context: {"block": True, "reason": "no"})
+    result = manager.trigger(event, command="ls")
+    assert result["blocked"] is True
+    assert result["block_reason"] == "no"
+
+
+def test_trigger_honours_enabled_flag_and_manager_disable(manager):
+    seen = []
+    _register(
+        manager, "off", lambda context: seen.append("off"),
+        hook_point=HookPoint.UI_TOOL_PROGRESS, enabled=False,
+    )
+    _register(
+        manager, "on", lambda context: seen.append("on"), hook_point=HookPoint.UI_TOOL_PROGRESS
+    )
+    manager.trigger(HookPoint.UI_TOOL_PROGRESS, tool_name="t", message="m", progress=None)
+    assert seen == ["on"]
+    manager.disable()
+    assert manager.trigger(HookPoint.UI_TOOL_PROGRESS, tool_name="t")["executed"] is False
+    assert seen == ["on"]
+
+
+def test_trigger_rejects_unknown_event(manager):
+    with pytest.raises(ValueError, match="Unknown hook event"):
+        manager.trigger("no_such_event", x=1)
+
+
+def test_every_hook_point_is_reachable_by_name(manager):
+    for hook_point in HookPoint:
+        seen = []
+        _register(manager, f"probe-{hook_point.name}", seen.append, hook_point=hook_point)
+        assert manager.execute(hook_point.name.lower(), probe=True)["executed"] is True
+        assert seen == [{"probe": True}]
+    assert manager.execute("no_such_event")["executed"] is False
+    assert manager.register("no_such_event", lambda context: None) is False
+
+
+def test_legacy_hooks_mapping_lists_callbacks_by_legacy_name(manager):
+    def callback(context):
+        return None
+
+    assert set(manager.hooks) >= {"pre_command", "post_command", "pre_send", "on_init", "on_exit"}
+    assert manager.hooks["pre_send"] == []
+    manager.register("pre_send", callback)
+    assert manager.hooks["pre_send"] == [callback]
+    assert manager.hooks["pre_command"] == []
+
+
+def test_ui_trigger_call_sites_reach_registered_hooks(manager):
+    from aider.agents.executor import AgentExecutor
+    from aider.coders.architect_coder import ArchitectCoder
+    from aider.tools_v2.router import ToolRouterV2
+
+    seen = []
+    for hook_point in (
+        HookPoint.UI_PHASE_UPDATE,
+        HookPoint.UI_AGENT_HEARTBEAT,
+        HookPoint.UI_TOOL_PROGRESS,
+    ):
+        _register(
+            manager,
+            hook_point.name,
+            lambda context, _name=hook_point.name: seen.append((_name, context)),
+            hook_point=hook_point,
+        )
+
+    coder = SimpleNamespace(hooks_manager=manager)
+    ArchitectCoder._trigger_ui_phase(coder, "Librarian")
+    assert seen[-1] == (
+        "UI_PHASE_UPDATE",
+        {"phase": "Librarian", "status": "running", "coder": coder},
+    )
+
+    executor = SimpleNamespace(io=SimpleNamespace(hooks_manager=manager))
+    agent = SimpleNamespace(id="a1", status=SimpleNamespace(name="RUNNING"), task="do it")
+    AgentExecutor._trigger_ui_agent(executor, agent)
+    assert seen[-1] == (
+        "UI_AGENT_HEARTBEAT",
+        {"agent_id": "a1", "status": "RUNNING", "task": "do it"},
+    )
+
+    # A manager exposing only trigger() (the router's fallback branch)
+    trigger_only = SimpleNamespace(trigger=manager.trigger)
+    router = SimpleNamespace(_get_hooks_manager=lambda: trigger_only)
+    ToolRouterV2._trigger_ui_tool(router, "grep", "searching", 0.5)
+    assert seen[-1] == (
+        "UI_TOOL_PROGRESS",
+        {"tool_name": "grep", "message": "searching", "progress": 0.5},
+    )
 
 
 # ---------------------------------------------------------------- call sites
