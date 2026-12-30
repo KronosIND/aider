@@ -763,6 +763,7 @@ tests/
 Pytest configuration in `pytest.ini`:
 - Ignored directories: `tmp.*`, `build`, `benchmark`, `_site`, `OLD`
 - Warnings suppressed: `-p no:warnings`
+- Async tests: `asyncio_mode = auto` (needs `pytest-asyncio`, listed in `requirements/requirements-dev.in`); `async def test_*` functions run without a marker
 - Environment: `AIDER_ANALYTICS=false`
 
 ### Writing Tests
